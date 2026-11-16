@@ -13,7 +13,8 @@ const pub = (f) => path.join(root, 'public', f);
 const paths = {
   '/vendor/three.module.js': path.join(root, 'node_modules/three/build/three.module.js'),
   '/avatar.js': pub('avatar.js'),
-  '/scenes.js': pub('scenes.js')
+  '/scenes.js': pub('scenes.js'),
+  '/ambience.js': pub('ambience.js')
 };
 const resolveLocal = {
   name: 'resolve-local',
