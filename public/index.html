@@ -15,7 +15,7 @@
   <div class="entry-card">
     <div class="entry-left">
       <h1>쉼표<span>,</span></h1>
-      <p class="tagline">쉬는 시간에 들르는 3D 광장</p>
+      <p class="tagline">잠깐 앉아서 쉬어 가는 곳</p>
       <canvas id="preview" aria-label="내 아바타 미리보기"></canvas>
     </div>
     <form id="entryForm">
@@ -40,14 +40,16 @@
   <header id="top">
     <button id="roomsBtn" type="button">방 목록</button>
     <div id="roomInfo"><b id="roomTitle"></b><span id="roomTopic"></span></div>
+    <button id="soundBtn" type="button" aria-label="배경 소리 켜기/끄기">🔊</button>
     <button id="editBtn" type="button">내 아바타</button>
   </header>
 
   <div id="status" hidden></div>
-  <div id="hint">화면을 누르면 그곳으로 걸어가요 · 드래그하면 시점이 돌아가요</div>
+  <div id="hint">화면을 누르면 걸어가요 · 의자를 누르면 앉아요 · 드래그하면 시점이 돌아가요</div>
 
   <div id="chat">
     <div id="log" aria-live="polite"></div>
+    <div id="actbar"><div id="prompts"></div><div id="emotes"></div></div>
     <form id="chatForm">
       <input id="chatInput" maxlength="80" autocomplete="off" placeholder="메시지 입력" enterkeyhint="send">
       <button class="primary">전송</button>

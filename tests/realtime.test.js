@@ -123,6 +123,36 @@ test('이동은 같은 방 사람에게 전달되고, 좌표는 방 안으로 �
   a.ws.close(); b.ws.close();
 });
 
+test('앉기·물건 들기·몸짓이 같은 방 사람에게 전달되고, 나중에 온 사람도 그 모습을 본다', async () => {
+  const a = connect(uid(20)), b = connect(uid(21));
+  const ea = await a.enter('가', 'cafe'); await b.enter('나', 'cafe'); await a.next('join');
+  a.send({ t: 's', x: 300, y: 500, pose: 'sit', ry: 1.5, h: 0.49, item: 'coffee', zz: false });
+  assert.deepStrictEqual(await b.next('s'), { t: 's', id: ea.init.you, x: 300, y: 500, pose: 'sit', ry: 1.5, h: 0.49, item: 'coffee', zz: false });
+
+  // 잘못된 값은 무시되고 기존 상태가 유지됨
+  a.send({ t: 's', pose: 'fly', item: 'gun', h: 99, ry: 'x', zz: true });
+  const s2 = await b.next('s');
+  assert.strictEqual(s2.pose, 'sit'); assert.strictEqual(s2.item, 'coffee'); assert.strictEqual(s2.h, 1.2); assert.strictEqual(s2.zz, true);
+
+  const late = connect(uid(22));
+  const seen = (await late.enter('다', 'cafe')).init.players.find((p) => p.id === ea.init.you);
+  assert.strictEqual(seen.pose, 'sit'); assert.strictEqual(seen.item, 'coffee');
+
+  a.send({ t: 'e', k: 'wave' });
+  assert.deepStrictEqual(await b.next('e'), { t: 'e', id: ea.init.you, k: 'wave' });
+  await a.next('e');
+  a.send({ t: 'e', k: 'dance' }); a.send({ t: 'e', k: 'clap' }); // 없는 몸짓, 너무 빠른 반복은 무시
+  assert.ok(await b.none('e'));
+
+  // 걸으면 일어난 것으로 처리되고, 물건은 계속 들고 있음
+  a.send({ t: 'm', x: 320, y: 520 }); await b.next('m');
+  a.ws.close(); await b.next('leave');
+  const again = connect(uid(23));
+  const me = (await again.enter('라', 'cafe')).init.players.find((p) => p.name === '라');
+  assert.strictEqual(me.pose, 'stand'); assert.strictEqual(me.item, 'none');
+  [b, late, again].forEach((x) => x.ws.close());
+});
+
 test('채팅은 같은 방에만 전달되고, 길이 제한·도배 방지·욕설 가림이 적용된다', async () => {
   const a = connect(uid(7)), b = connect(uid(8)), other = connect(uid(9));
   await a.enter('가', 'lounge'); await b.enter('나', 'lounge'); await other.enter('다', 'rooftop');

@@ -126,6 +126,36 @@ class Builder {
     this.colliders = [];   // 지나갈 수 없는 곳: {x, z, r} 원 또는 {x, z, hw, hd} 네모
     this.npcs = [];
     this.flicker = [];     // 일렁이는 불빛
+    this.seats = [];       // 앉을 수 있는 자리: {x, z, ry(바라보는 방향), h(높이), pose}
+    this.spots = [];       // 일상 행동을 할 수 있는 곳: {x, z, label, item, npc, line}
+    this.steam = [];       // 피어오르는 김
+    this.clocks = [];      // 실제 시각을 보여 주는 시계
+    this.tod = 'day';      // 시간대: day | sunset | night
+  }
+  // 가구 기준 위치(lx, lz)를 방 안의 실제 위치로 바꿈. q는 place()와 같은 90도 단위 회전
+  seatAt(x, z, q, lx, lz, h, face, pose) {
+    const t = -(q || 0) * Math.PI / 2;
+    this.seats.push({
+      x: x + lx * Math.cos(t) + lz * Math.sin(t), z: z - lx * Math.sin(t) + lz * Math.cos(t),
+      ry: t + (face || 0), h, pose: pose || 'sit'
+    });
+  }
+  spot(x, z, label, item, got, npc, line) { this.spots.push({ x, z, label, item, got, npc, line }); }
+  puff(x, y, z, size) {
+    const m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false });
+    for (let i = 0; i < 4; i++) {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(size || 0.07, 8, 6), m.clone());
+      this.group.add(p);
+      this.steam.push({ mesh: p, x, y, z, t: i / 4 });
+    }
+  }
+  // 벽에 거는 디지털 시계 (한국 시간)
+  clock(wall, along, y) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 112;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    this.onWall(wall, along, y, 1.0, 0.46, this.mat('#111318', { r: 0.4 }), 0.03);
+    this.onWall(wall, along, y, 0.9, 0.38, this.mat('#ffffff', { map: t, e: '#ffffff', ei: 0.55 }), 0.04).material.emissiveMap = t;
+    this.clocks.push({ canvas: c, tex: t, last: '' });
   }
   mat(color, o) {
     o = o || {};
@@ -197,8 +227,13 @@ class Builder {
   }
   window(wall, along, w, h, glow, y) {
     const cy = y || 1.9;
+    // 창밖 빛은 실제 시간대를 따름
+    const out = { day: ['#cfe8ff', 0.85], sunset: ['#ffb27a', 0.8], night: ['#131c36', 0.3] }[this.tod];
+    return this.windowPane(wall, along, w, h, out[0], cy, out[1]);
+  }
+  windowPane(wall, along, w, h, glow, cy, ei) {
     this.onWall(wall, along, cy, w + 0.16, h + 0.16, this.mat('#f5f2ec', { r: 0.5 }), 0.03);
-    this.onWall(wall, along, cy, w, h, this.mat(glow, { e: glow, ei: 0.85, r: 0.2 }), 0.04);
+    this.onWall(wall, along, cy, w, h, this.mat(glow, { e: glow, ei, r: 0.2 }), 0.04);
     this.onWall(wall, along, cy, 0.06, h, this.mat('#f5f2ec'), 0.05);
     this.onWall(wall, along, cy, w, 0.06, this.mat('#f5f2ec'), 0.05);
   }
@@ -222,12 +257,14 @@ class Builder {
     this.box(0.44, 0.46, 0.05, m, 0, 0.74, -0.2, f);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => this.box(0.04, 0.45, 0.04, leg, a * 0.19, 0.225, b * 0.19, f));
     this.place(f, x, z, q); this.circle(x, z, 0.24);
+    this.seatAt(x, z, q, 0, 0.03, 0.49);
   }
-  stool(x, z, color) {
+  stool(x, z, color, fx, fz) {
     const f = new THREE.Group();
     this.cyl(0.19, 0.17, 0.07, this.mat(color, { r: 0.5 }), 0, 0.47, 0, f);
     this.cyl(0.04, 0.16, 0.44, this.mat('#9aa0a6', { r: 0.35, m: 0.7 }), 0, 0.22, 0, f, 10);
     this.place(f, x, z); this.circle(x, z, 0.2);
+    this.seats.push({ x, z, ry: fx == null ? 0 : Math.atan2(fx - x, fz - z), h: 0.51, pose: 'sit' });
   }
   table(x, z, w, d, color, q, legColor) {
     const f = new THREE.Group(), m = this.mat(color, { r: 0.55 }), leg = this.mat(legColor || '#2a2a2e', { r: 0.5, m: 0.3 });
@@ -255,6 +292,7 @@ class Builder {
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([p, q]) => this.box(0.04, 0.45, 0.04, leg, p * 0.18, 0.225, q * 0.18, f));
       f.position.set(cx, 0, cz); f.rotation.y = a + Math.PI; // 테이블을 바라보게
       this.group.add(f); this.circle(cx, cz, 0.24);
+      this.seats.push({ x: cx, z: cz, ry: a + Math.PI, h: 0.49, pose: 'sit' });
     }
     // 테이블 위 컵
     this.cyl(0.04, 0.035, 0.09, this.mat('#ffffff', { r: 0.3 }), x + 0.15, 0.81, z + 0.1, null, 10);
@@ -268,7 +306,11 @@ class Builder {
     this.box(0.2, 0.42, 0.9, m, w / 2 - 0.1, 0.5, 0, f);
     const seats = Math.max(1, Math.round((w - 0.4) / 0.75)), sw = (w - 0.44) / seats;
     const cm = this.mat(shade(color, 0.04), { r: 1, map: fabricTex('#ffffff', 1) });
-    for (let i = 0; i < seats; i++) this.box(sw - 0.04, 0.14, 0.62, cm, -w / 2 + 0.22 + sw * (i + 0.5), 0.43, 0.1, f);
+    for (let i = 0; i < seats; i++) {
+      const lx = -w / 2 + 0.22 + sw * (i + 0.5);
+      this.box(sw - 0.04, 0.14, 0.62, cm, lx, 0.43, 0.1, f);
+      this.seatAt(x, z, q, lx, 0.08, 0.5);
+    }
     this.box(0.06, 0.06, 0.06, this.mat('#2a2a2e'), 0, 0.03, 0, f);
     this.place(f, x, z, q, w, 0.9);
   }
@@ -341,6 +383,7 @@ class Builder {
     this.cyl(0.04, 0.04, 0.4, this.mat('#555', { m: 0.7, r: 0.3 }), 0, 0.24, 0.75, f, 8);
     this.cyl(0.28, 0.28, 0.04, seat, 0, 0.04, 0.75, f, 5);
     this.place(f, x, z, q);
+    this.seatAt(x, z, q, 0, 0.78, 0.55, Math.PI);
     const dz = (q || 0) % 2 ? 0 : (q === 2 ? -0.35 : 0.35), dx = (q || 0) % 2 ? (q === 1 ? -0.35 : 0.35) : 0;
     this.colliders.push((q || 0) % 2 ? { x: x + dx, z, hw: 0.75, hd: 0.65 } : { x, z: z + dz, hw: 0.65, hd: 0.75 });
   }
@@ -368,10 +411,11 @@ class Builder {
     const r = this.add(g, m, x, 0.012, z, null, true);
     r.receiveShadow = true;
   }
-  beanbag(x, z, color) {
+  beanbag(x, z, color, fx, fz) {
     const m = this.sph(0.5, this.mat(color, { r: 1, map: fabricTex('#ffffff', 2) }), x, 0.28, z);
     m.scale.set(1, 0.62, 1);
     this.circle(x, z, 0.42);
+    this.seats.push({ x, z, ry: fx == null ? 0 : Math.atan2(fx - x, fz - z), h: 0.4, pose: 'lie' });
   }
   // --- 야외 ---
   tree(x, z, s, dark) {
@@ -389,6 +433,7 @@ class Builder {
     [0.62, 0.78].forEach((y) => this.box(1.6, 0.11, 0.04, wood, 0, y, -0.22, f));
     [-0.7, 0.7].forEach((o) => { this.box(0.05, 0.45, 0.4, metal, o, 0.225, 0, f); this.box(0.05, 0.45, 0.05, metal, o, 0.65, -0.22, f); });
     this.place(f, x, z, q, 1.6, 0.5);
+    this.seatAt(x, z, q, -0.4, 0.02, 0.47); this.seatAt(x, z, q, 0.4, 0.02, 0.47);
   }
   streetLamp(x, z, color, intensity) {
     const metal = this.mat('#2a2d33', { m: 0.5, r: 0.5 });
@@ -410,12 +455,13 @@ class Builder {
   // 건물. 정면이 광장 쪽을 보도록 q로 돌림. 문과 차양, 간판 포함
   building(x, z, q, w, h, wall, accent, signText) {
     const f = new THREE.Group(), d = 7;
-    const t = facadeTex(wall, 0.25); t.repeat.set(Math.round(w / 3.5), Math.max(1, Math.round((h - 3) / 3)));
+    const t = facadeTex(wall, this.tod === 'night' ? 0.6 : 0.2); t.repeat.set(Math.round(w / 3.5), Math.max(1, Math.round((h - 3) / 3)));
     this.box(w, h, d, this.mat(wall, { r: 0.9 }), 0, h / 2, -d / 2, f);
-    this.box(w, h - 3.1, 0.02, this.mat('#ffffff', { map: t, r: 0.8 }), 0, 3.1 + (h - 3.1) / 2, 0.012, f, true);
+    const upper = this.box(w, h - 3.1, 0.02, this.mat('#ffffff', { map: t, r: 0.8, e: this.tod === 'night' ? '#ffd9a0' : '#000000', ei: 0.55 }), 0, 3.1 + (h - 3.1) / 2, 0.012, f, true);
+    if (this.tod === 'night') upper.material.emissiveMap = t;
     this.box(w + 0.3, 0.25, d + 0.3, this.mat(shade(wall, -0.15)), 0, h + 0.12, -d / 2, f);
     // 1층: 진열창과 문
-    const gw = (w - 1.5) / 2 - 0.7, glass = this.mat('#6f8fa3', { r: 0.08, m: 0.5, e: '#ffd9a0', ei: 0.22 });
+    const gw = (w - 1.5) / 2 - 0.7, glass = this.mat('#6f8fa3', { r: 0.08, m: 0.5, e: '#ffd9a0', ei: this.tod === 'night' ? 1.1 : 0.22 });
     [-1, 1].forEach((side) => {
       const gx = side * (0.75 + 0.35 + gw / 2);
       this.box(gw + 0.16, 1.76, 0.03, this.mat(shade(wall, -0.22), { r: 0.6 }), gx, 1.5, 0.016, f, true);
@@ -454,7 +500,15 @@ const SCENES = {
     b.bench(-3.6, 3.2, 2); b.bench(3.6, 3.2, 2); b.bench(-3.6, -3.4, 0); b.bench(3.6, -3.4, 0);
     b.tree(-8.3, 8.3, 1.1); b.tree(8.3, 8.3, 1.2); b.tree(-8.6, -8.4, 1); b.tree(8.6, -8.4, 1.05); b.tree(0, -8.9, 0.9);
     [[-13, 13, 1.4], [13, 14, 1.3], [-6, 15, 1.2], [5, 16, 1.5], [-17, 4, 1.3], [17, 5, 1.2], [0, 19, 1.6], [-11, 20, 1.3], [12, 21, 1.2]].forEach(([x, z, s]) => b.tree(x, z, s, true));
-    b.streetLamp(-6.2, 6.2); b.streetLamp(6.2, 6.2); b.streetLamp(-6.2, -6.2); b.streetLamp(6.2, -6.2);
+    const dark = b.tod === 'night';
+    b.streetLamp(-6.2, 6.2, '#ffe2a8', dark ? 34 : 0); b.streetLamp(6.2, 6.2, '#ffe2a8', dark ? 34 : 0);
+    b.streetLamp(-6.2, -6.2, '#ffe2a8', dark ? 34 : 0); b.streetLamp(6.2, -6.2, '#ffe2a8', dark ? 34 : 0);
+    // 자판기
+    b.box(0.85, 1.9, 0.75, b.mat('#c93a34', { r: 0.4 }), -9.3, 0.95, 0.75);
+    b.box(0.02, 1.0, 0.55, b.mat('#eaf6ff', { e: '#dff1ff', ei: 0.8, r: 0.2 }), -8.87, 1.25, 0.75, null, true);
+    for (let i = 0; i < 8; i++) b.box(0.02, 0.16, 0.07, b.mat(['#2f9e44', '#e8a530', '#1971c2', '#f4f1ea'][i % 4]), -8.855, 1.08 + Math.floor(i / 4) * 0.4, 0.57 + (i % 4) * 0.12, null, true);
+    b.colliders.push({ x: -9.3, z: 0.75, hw: 0.45, hd: 0.4 });
+    b.spot(-8.4, 0.75, '자판기 음료 뽑기', 'soda', '자판기에서 음료를 뽑았어요.');
     // 화단
     [[-6.5, 0], [6.5, 0]].forEach(([x, z]) => {
       b.box(1.6, 0.35, 1.6, b.mat('#8d8778', { r: 1 }), x, 0.175, z);
@@ -473,10 +527,12 @@ const SCENES = {
       const t = facadeTex('#aab3c2', 0.15); t.repeat.set(2, Math.round(h / 4));
       b.box(w, h, w, b.mat('#ffffff', { map: t, r: 0.9 }), x, h / 2, z, null, true);
     });
+    // 하늘과 햇빛은 실제 시간대를 따름
     return {
-      bg: skyTex('#6fb1ea', '#dcefff'), fog: ['#dcefff', 35, 90],
-      hemi: ['#cfe6ff', '#8a9a70', 1.15], sun: ['#fff4dc', 2.6, [9, 16, 10]], outdoor: true
-    };
+      day: { bg: skyTex('#6fb1ea', '#dcefff'), fog: ['#dcefff', 35, 90], hemi: ['#cfe6ff', '#8a9a70', 1.15], sun: ['#fff4dc', 2.6, [9, 16, 10]] },
+      sunset: { bg: skyTex('#4a5f9e', '#ffb37a'), fog: ['#f3b890', 32, 90], hemi: ['#ffc9a0', '#6f6a58', 0.85], sun: ['#ff9d5c', 2.2, [14, 6, 6]] },
+      night: { bg: skyTex('#060a1c', '#1c2748'), fog: ['#141c36', 30, 85], hemi: ['#6f86c9', '#1c2030', 0.5], sun: ['#9fb4ff', 0.75, [-8, 16, 8]] }
+    }[b.tod];
   },
 
   cafe(b) {
@@ -495,12 +551,14 @@ const SCENES = {
     b.picture('n', 4.6, 2.2, 2.4, 1.3, textTex(['MENU', '아메리카노  4,000', '카페라떼  4,500', '바닐라라떼  5,000'], { w: 512, h: 288, bg: '#26211d', size: 52, size2: 30 }));
     b.picture('n', -4.8, 2.1, 1.6, 1.6, textTex(['쉼표 ,', 'coffee & talk'], { w: 256, h: 256, bg: '#d9c4a5', color: '#3a2a22', size: 62, size2: 26 }), '#f4f1ea');
     b.npcs.push({ x: 0.2, z: -8.7, ry: 0, name: '바리스타', look: { skin: 1, hair: 3, hairColor: 1, top: 1, bottom: 1 } });
+    b.spot(0.2, -6.7, '커피 주문하기', 'coffee', '따뜻한 아메리카노를 받았어요.', 0, '주문하신 아메리카노 나왔습니다');
+    b.puff(-1.9, 1.5, -7.6); b.clock('n', -2.6, 2.75);
     [-2.4, 0, 2.4].forEach((x, i) => b.pendant(x, -7.3, 2.35, '#ffcf8a', i === 1 ? 26 : 0));
     // 좌석
     b.tableSet(-5.6, -2.6, 3, '#d9c1a0', '#3d3a36'); b.tableSet(-5.8, 2.6, 2, '#d9c1a0', '#3d3a36');
     b.tableSet(5.4, -2.8, 3, '#d9c1a0', '#7a5c44'); b.tableSet(5.8, 2.4, 2, '#d9c1a0', '#7a5c44');
     b.tableSet(0, 0.4, 4, '#2f2a26', '#8a6a4f');
-    b.table(-8.9, 6.6, 0.6, 2.6, '#b98a5e', 0); b.stool(-8.3, 5.8, '#3d3a36'); b.stool(-8.3, 6.6, '#3d3a36'); b.stool(-8.3, 7.4, '#3d3a36');
+    b.table(-8.9, 6.6, 0.6, 2.6, '#b98a5e', 0); [5.8, 6.6, 7.4].forEach((z) => b.stool(-8.3, z, '#3d3a36', -8.9, z));
     b.sofa(7.4, 7.6, 2, 2.6, '#7a8b6f'); b.lowTable(7.4, 6.2, 1.1, 0.6, '#5a4332');
     b.rug(0, 0.4, 3.6, 3.6, '#a9907a', true);
     b.window('w', -3, 2.6, 1.7, '#cfe8ff'); b.window('w', 2.5, 2.6, 1.7, '#cfe8ff'); b.window('e', -3, 2.6, 1.7, '#cfe8ff'); b.window('e', 2.5, 2.6, 1.7, '#cfe8ff');
@@ -531,6 +589,12 @@ const SCENES = {
     b.rug(6.2, 4.4, 3.6, 3.6, '#c7b08a', true);
     b.sofa(6.2, 6.3, 2, 2.3, '#c9a46a'); b.sofa(8.2, 4.2, 3, 2.0, '#c9a46a'); b.lowTable(6.0, 4.2, 1.1, 0.7, '#3a2d25');
     b.bookshelf(-9.78, -5.5, 3, 3.2); b.bookshelf(9.78, -5.5, 1, 3.2);
+    // 차 마시는 곳
+    b.table(-9.2, -1.6, 0.7, 1.5, '#5a4332', 0);
+    b.cyl(0.1, 0.12, 0.16, b.mat('#e9e2d6', { r: 0.4 }), -9.2, 0.85, -1.9, null, 14);
+    [-1.5, -1.25, -1.0].forEach((z) => b.cyl(0.04, 0.035, 0.07, b.mat('#ffffff', { r: 0.3 }), -9.15, 0.8, z, null, 10));
+    b.spot(-8.4, -1.6, '차 한 잔 따르기', 'tea', '따뜻한 허브차를 따랐어요.');
+    b.puff(-9.2, 1.0, -1.9, 0.05);
     b.floorLamp(-4.6, -3.2, '#ffc98a', 16); b.floorLamp(4.6, -3.2, '#ffc98a', 0); b.floorLamp(-8.9, 7.6, '#ffc98a', 14); b.floorLamp(8.9, 7.6, '#ffc98a', 14);
     b.plant(-9.1, -9.1, 1.4); b.plant(9.1, -9.1, 1.4); b.plant(-9.2, 0.2, 1); b.plant(9.2, 0.2, 1);
     b.window('w', 4.5, 2.4, 1.8, '#ffd9b8'); b.window('e', 4.5, 2.4, 1.8, '#ffd9b8');
@@ -559,6 +623,8 @@ const SCENES = {
     b.box(0.34, 0.36, 0.3, b.mat('#111', { e: '#22d3ee', ei: 0.4 }), 5.2, 1.24, -8.0);
     for (let i = 0; i < 5; i++) b.box(0.22, 0.3, 0.16, b.mat(['#e03131', '#f08c00', '#2f9e44', '#1971c2', '#f472b6'][i]), 6.3 + i * 0.32, 1.21, -8.1);
     b.npcs.push({ x: 6.4, z: -9.0, ry: 0, name: '알바', look: { skin: 0, hair: 4, hairColor: 0, top: 1, bottom: 1 } });
+    b.spot(6.4, -7.1, '음료 사기', 'soda', '시원한 탄산음료를 샀어요.', 0, '음료 여기 있습니다');
+    b.clock('n', 4.2, 2.3);
     // 네온 조명
     const neon = (c, wall, along, y, w) => b.onWall(wall, along, y, w, 0.07, b.mat('#ffffff', { e: c, ei: 3 }), 0.03);
     neon('#f472b6', 'n', 0, 3.0, 19.6); neon('#22d3ee', 'n', 0, 2.8, 19.6);
@@ -566,7 +632,7 @@ const SCENES = {
     b.picture('n', 1.2, 2.0, 3.4, 1.0, textTex(['GAME ZONE'], { w: 512, h: 150, bg: '#0d0e17', color: '#f472b6', size: 78 }), '#22d3ee');
     b.light('#b79cff', 46, 18, 0, 3.0, -1); b.light('#22d3ee', 30, 14, -6, 2.8, 5); b.light('#f472b6', 30, 14, 6, 2.8, 5);
     b.rug(0, 6.6, 5.2, 2.6, '#2b2350');
-    b.beanbag(-1.5, 6.6, '#7c3aed'); b.beanbag(1.5, 6.6, '#0ea5b7');
+    b.beanbag(-1.5, 6.6, '#7c3aed', -1.5, 0); b.beanbag(1.5, 6.6, '#0ea5b7', 1.5, 0);
     b.exitDoor(0, 9.25, '#2b2350');
     return { bg: '#07070d', hemi: ['#9aa6ff', '#2a2a44', 0.95], sun: ['#b9c6ff', 1.1, [4, 14, 8]] };
   },
@@ -583,12 +649,14 @@ const SCENES = {
     b.box(3.4, 1.9, 0.4, b.mat('#8d9197', { m: 0.5, r: 0.4 }), 6.4, 0.95, -9.75); b.colliders.push({ x: 6.4, z: -9.75, hw: 1.7, hd: 0.25 });
     b.picture('n', 0, 2.45, 5.2, 0.9, textTex(['오늘의 안주', '떡볶이 · 어묵탕 · 닭꼬치 · 계란말이 · 파전'], { w: 1024, h: 180, bg: '#f4e3b5', color: '#8a1f12', size: 70, size2: 36 }), '#8a1f12');
     b.npcs.push({ x: 0, z: -8.9, ry: 0, name: '사장님', look: { skin: 2, hair: 3, hairColor: 0, top: 2, bottom: 1 } });
+    b.spot(0, -6.85, '닭꼬치 주문하기', 'skewer', '갓 구운 닭꼬치를 받았어요.', 0, '닭꼬치 나왔어요, 맛있게 드세요');
+    b.puff(-3.2, 1.45, -7.8, 0.09); b.puff(-2.2, 1.45, -7.8, 0.09);
     // 플라스틱 테이블과 의자
     const sets = [[-5.8, -3.6], [0, -3.4], [5.8, -3.6], [-6.2, 1.6], [-0.6, 2.0], [5.6, 1.4], [-5.4, 6.4], [5.8, 6.2]];
     sets.forEach(([x, z], i) => {
       b.roundTable(x, z, 0.6, i % 2 ? '#c9302c' : '#2e6fd1', 0.72);
       const n = 3 + (i % 2);
-      for (let k = 0; k < n; k++) { const a = k * Math.PI * 2 / n + i; b.stool(x + Math.sin(a) * 1.0, z + Math.cos(a) * 1.0, i % 2 ? '#2e6fd1' : '#c9302c'); }
+      for (let k = 0; k < n; k++) { const a = k * Math.PI * 2 / n + i; b.stool(x + Math.sin(a) * 1.0, z + Math.cos(a) * 1.0, i % 2 ? '#2e6fd1' : '#c9302c', x, z); }
       b.cyl(0.035, 0.045, 0.24, b.mat('#2f9e44', { r: 0.2, op: 0.85 }), x + 0.15, 0.86, z, null, 10);   // 병
       b.cyl(0.16, 0.12, 0.07, b.mat('#f4f1ea', { r: 0.4 }), x - 0.14, 0.78, z + 0.1, null, 14);          // 접시
     });
@@ -612,6 +680,8 @@ const SCENES = {
     // 화이트보드
     b.picture('e', -2, 1.9, 4.2, 1.7, textTex(['이번 주 목표', '하루 2시간 · 꾸준히 · 포기하지 않기'], { w: 768, h: 310, bg: '#fbfbfb', color: '#2457a6', size: 62, size2: 34 }), '#9aa3ad');
     b.window('n', 6.2, 3.4, 1.8, '#d6ecff'); b.window('e', 4.6, 2.6, 1.8, '#d6ecff');
+    b.spot(-3.3, -8.9, '책 꺼내 읽기', 'book', '책장에서 책을 한 권 꺼냈어요.');
+    b.clock('e', 1.4, 2.95);
     // 긴 책상 세 줄
     [-4.6, -0.6, 3.4].forEach((z, r) => {
       [-2.6, 3.6].forEach((x) => {
@@ -655,10 +725,14 @@ const SCENES = {
     b.rug(-4.6, -3.6, 5.4, 4.6, '#8a6f4e');
     b.sofa(-4.6, -5.6, 0, 3.0, '#d9cbb5'); b.sofa(-7.4, -3.2, 1, 2.3, '#d9cbb5'); b.lowTable(-4.4, -3.4, 1.5, 0.8, '#3a2d25');
     b.rug(5.2, 3.6, 4.8, 4.8, '#4f6f73', true);
-    b.beanbag(4.2, 2.6, '#e8a530'); b.beanbag(6.3, 2.8, '#c0392b'); b.beanbag(5.2, 4.8, '#2f9e6a'); b.lowTable(5.3, 3.5, 0.8, 0.8, '#3a2d25');
-    b.roundTable(5.6, -5.2, 0.45, '#2a2a2e', 1.05); b.stool(4.7, -5.2, '#c9ced6'); b.stool(6.5, -5.2, '#c9ced6'); b.stool(5.6, -6.1, '#c9ced6');
-    b.roundTable(-5.6, 5.4, 0.45, '#2a2a2e', 1.05); b.stool(-6.5, 5.4, '#c9ced6'); b.stool(-4.7, 5.4, '#c9ced6');
+    b.beanbag(4.2, 2.6, '#e8a530', 5.3, 3.5); b.beanbag(6.3, 2.8, '#c0392b', 5.3, 3.5); b.beanbag(5.2, 4.8, '#2f9e6a', 5.3, 3.5); b.lowTable(5.3, 3.5, 0.8, 0.8, '#3a2d25');
+    b.roundTable(5.6, -5.2, 0.45, '#2a2a2e', 1.05); b.stool(4.7, -5.2, '#c9ced6', 5.6, -5.2); b.stool(6.5, -5.2, '#c9ced6', 5.6, -5.2); b.stool(5.6, -6.1, '#c9ced6', 5.6, -5.2);
+    b.roundTable(-5.6, 5.4, 0.45, '#2a2a2e', 1.05); b.stool(-6.5, 5.4, '#c9ced6', -5.6, 5.4); b.stool(-4.7, 5.4, '#c9ced6', -5.6, 5.4);
     [[-9.1, -9.1], [9.1, -9.1], [-9.1, 9.0], [9.1, 9.0], [-9.1, 0.5], [9.1, 0.5]].forEach(([x, z]) => b.plant(x, z, 1.4));
+    // 아이스박스
+    b.box(0.9, 0.5, 0.55, b.mat('#2e6fd1', { r: 0.5 }), 0, 0.25, -9.0); b.box(0.94, 0.08, 0.59, b.mat('#f4f1ea', { r: 0.5 }), 0, 0.54, -9.0);
+    b.colliders.push({ x: 0, z: -9.0, hw: 0.5, hd: 0.32 });
+    b.spot(0, -8.1, '음료 꺼내기', 'soda', '아이스박스에서 음료를 꺼냈어요.');
     // 전구 줄
     [[-9, -9], [9, -9], [-9, 9], [9, 9]].forEach(([x, z]) => b.cyl(0.04, 0.04, 3.3, b.mat('#2a2a2e'), x, 1.65, z, null, 8));
     b.stringLights(-9, -9, 9, 9, 3.3, '#ffd27a'); b.stringLights(9, -9, -9, 9, 3.3, '#ffd27a');
@@ -673,10 +747,42 @@ const SCENES = {
 };
 
 // 방 하나를 만들어 돌려줌
-export function buildScene(id) {
+// 한국 시간 기준 시간대: 낮(7~17시), 노을(17~19시), 밤
+export function timeOfDay(now) {
+  const hour = new Date((now == null ? Date.now() : now) + 9 * 3600 * 1000).getUTCHours();
+  return hour >= 7 && hour < 17 ? 'day' : hour >= 17 && hour < 19 ? 'sunset' : 'night';
+}
+
+export function buildScene(id, tod) {
   const b = new Builder();
+  b.tod = tod || timeOfDay();
   const env = (SCENES[id] || SCENES.plaza)(b);
-  return Object.assign({ group: b.group, colliders: b.colliders, npcs: b.npcs, flicker: b.flicker }, env);
+  return Object.assign({
+    group: b.group, colliders: b.colliders, npcs: b.npcs, flicker: b.flicker,
+    seats: b.seats, spots: b.spots, steam: b.steam, clocks: b.clocks, tod: b.tod
+  }, env);
+}
+
+// 김이 피어오르는 움직임과 시계 갱신
+export function animateScene(env, dt) {
+  env.steam.forEach((p) => {
+    p.t = (p.t + dt * 0.35) % 1;
+    p.mesh.position.set(p.x + Math.sin(p.t * 9 + p.y) * 0.05, p.y + p.t * 0.55, p.z);
+    p.mesh.scale.setScalar(0.6 + p.t * 1.4);
+    p.mesh.material.opacity = Math.sin(p.t * Math.PI) * 0.28;
+  });
+  if (!env.clocks.length) return;
+  const d = new Date(Date.now() + 9 * 3600 * 1000);
+  const text = String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+  env.clocks.forEach((c) => {
+    if (c.last === text) return;
+    c.last = text;
+    const g = c.canvas.getContext('2d');
+    g.fillStyle = '#0b0d12'; g.fillRect(0, 0, 256, 112);
+    g.fillStyle = '#7dffb0'; g.font = '700 78px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 128, 60);
+    c.tex.needsUpdate = true;
+  });
 }
 
 // 가구와 벽을 통과하지 못하게 위치를 밀어냄

@@ -136,3 +136,17 @@ button.primary { background: var(--accent); color: #fff; border: 0; border-radiu
 .ad-slot { margin-top: 6px; min-height: 60px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 12px; }
 .sheet.small { max-width: 340px; display: flex; flex-direction: column; gap: 8px; text-align: center; }
 .sheet.small button { padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: #12141a; font-weight: 600; }
+
+/* ---------- 행동 버튼과 몸짓 ---------- */
+.emo { position: absolute; left: 0; top: 0; font-size: 30px; will-change: transform; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5)); }
+#actbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; pointer-events: none; }
+#prompts, #emotes { display: flex; flex-wrap: wrap; gap: 6px; pointer-events: auto; }
+#prompts button {
+  border: 0; border-radius: 99px; padding: 9px 14px; font-weight: 800; font-size: 14px;
+  background: #fff; color: #1c1f27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+#emotes button {
+  width: 38px; height: 38px; padding: 0; border-radius: 50%; font-size: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(20, 22, 30, 0.7); backdrop-filter: blur(6px);
+}
+#emotes { flex-wrap: nowrap; }

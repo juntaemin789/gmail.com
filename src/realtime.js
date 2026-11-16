@@ -11,8 +11,13 @@ const LIMITS = {
   chatGapMs: 700,       // 채팅 최소 간격
   movesPerSec: 15,
   history: 30,          // 방마다 보관하는 최근 채팅 수
-  reportGapMs: 5000
+  reportGapMs: 5000,
+  emoteGapMs: 800
 };
+
+const POSES = ['stand', 'sit', 'lie'];
+const ITEMS = ['none', 'coffee', 'tea', 'soda', 'skewer', 'book'];
+const EMOTES = ['wave', 'laugh', 'clap', 'stretch'];
 
 // 아주 기본적인 욕설 가림. 운영하면서 목록을 늘려 가세요.
 const BAD_WORDS = ['시발', '씨발', 'ㅅㅂ', '병신', 'ㅄ', '지랄', '좆', '개새끼', '새끼', '꺼져', 'fuck', 'shit'];
@@ -47,7 +52,7 @@ function attachRealtime(server, db, options) {
     const data = JSON.stringify(msg);
     for (const p of room.players.values()) if (p !== except && p.ws.readyState === 1) p.ws.send(data);
   }
-  const pub = (p) => ({ id: p.id, pid: p.pid, name: p.name, look: p.look, x: p.x, y: p.y });
+  const pub = (p) => ({ id: p.id, pid: p.pid, name: p.name, look: p.look, x: p.x, y: p.y, pose: p.pose, ry: p.ry, h: p.h, item: p.item, zz: p.zz });
   const counts = () => Object.fromEntries([...rooms].map(([id, r]) => [id, r.players.size]));
   const totalPlayers = () => [...rooms.values()].reduce((n, r) => n + r.players.size, 0);
 
@@ -72,6 +77,7 @@ function attachRealtime(server, db, options) {
     // 문 앞에 조금씩 흩어져서 등장
     p.x = Math.round(room.def.spawn.x + (Math.random() - 0.5) * 160);
     p.y = Math.round(room.def.spawn.y + (Math.random() - 0.5) * 50);
+    p.pose = 'stand'; p.ry = Math.PI; p.h = 0; p.zz = false; // 방을 옮기면 일어선 상태로 (들고 있던 물건은 그대로)
     p.room = roomId;
     room.players.set(p.id, p);
     sendInit(p);
@@ -107,7 +113,33 @@ function attachRealtime(server, db, options) {
     const W = R.WORLD;
     p.x = Math.round(clamp(m.x, W.margin, W.size - W.margin));
     p.y = Math.round(clamp(m.y, W.margin, W.size - W.margin));
+    p.pose = 'stand'; p.zz = false; // 걸으면 일어난 것
     broadcast(rooms.get(p.room), { t: 'm', id: p.id, x: p.x, y: p.y }, p);
+  }
+
+  // 자세(서기·앉기·기대기), 손에 든 물건, 졸고 있는지
+  function onState(p, m) {
+    const now = opts.now();
+    if (now - p.moveWindow > 1000) { p.moveWindow = now; p.moveCount = 0; }
+    if (++p.moveCount > LIMITS.movesPerSec) return;
+    const W = R.WORLD;
+    if (POSES.includes(m.pose)) p.pose = m.pose;
+    if (ITEMS.includes(m.item)) p.item = m.item;
+    if (Number.isFinite(m.x) && Number.isFinite(m.y)) {
+      p.x = Math.round(clamp(m.x, W.margin, W.size - W.margin));
+      p.y = Math.round(clamp(m.y, W.margin, W.size - W.margin));
+    }
+    if (Number.isFinite(m.ry)) p.ry = Math.round(Math.atan2(Math.sin(m.ry), Math.cos(m.ry)) * 1000) / 1000;
+    if (Number.isFinite(m.h)) p.h = Math.round(clamp(m.h, 0, 1.2) * 100) / 100;
+    p.zz = m.zz === true && p.pose !== 'stand';
+    broadcast(rooms.get(p.room), { t: 's', id: p.id, x: p.x, y: p.y, pose: p.pose, ry: p.ry, h: p.h, item: p.item, zz: p.zz }, p);
+  }
+
+  function onEmote(p, m) {
+    const now = opts.now();
+    if (!EMOTES.includes(m.k) || now - p.lastEmote < LIMITS.emoteGapMs) return;
+    p.lastEmote = now;
+    broadcast(rooms.get(p.room), { t: 'e', id: p.id, k: m.k });
   }
 
   function onChat(p, m) {
@@ -138,6 +170,7 @@ function attachRealtime(server, db, options) {
     const p = {
       id: nextId++, uid, ws, ready: false, room: null, name: '', look: null, x: 0, y: 0,
       pid: crypto.createHmac('sha256', db.secret).update(uid).digest('hex').slice(0, 12),
+      pose: 'stand', ry: Math.PI, h: 0, item: 'none', zz: false, lastEmote: 0,
       lastChat: 0, lastReport: 0, moveWindow: 0, moveCount: 0
     };
     ws.isAlive = true;
@@ -149,6 +182,8 @@ function attachRealtime(server, db, options) {
       if (m.t === 'hello') return onHello(p, m);
       if (!p.ready || !p.room) return;
       if (m.t === 'm') onMove(p, m);
+      else if (m.t === 's') onState(p, m);
+      else if (m.t === 'e') onEmote(p, m);
       else if (m.t === 'c') onChat(p, m);
       else if (m.t === 'join') joinRoom(p, m.room);
       else if (m.t === 'report') onReport(p, m);
