@@ -1,9 +1,9 @@
 # Render 배포 설정 (https://render.com)
-# 무료 플랜은 서버가 재시작될 때마다 데이터(회원·공고)가 초기화됩니다. 체험용으로만 쓰세요.
+# 무료 플랜은 서버가 재시작될 때마다 데이터(광고주·광고·매출)가 초기화됩니다. 체험용으로만 쓰세요.
 # 실제 운영 시: plan을 starter로 바꾸고 아래 disk와 DB_PATH의 주석을 푸세요.
 services:
   - type: web
-    name: ilgam
+    name: admarket
     runtime: node
     plan: free
     region: singapore
@@ -13,9 +13,18 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 22.14.0
+      # 아래 4개는 Render 화면에서 직접 입력합니다 (저장소에 비밀번호·계좌를 올리지 않기 위해)
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: BANK_NAME
+        sync: false
+      - key: BANK_ACCOUNT
+        sync: false
+      - key: BANK_HOLDER
+        sync: false
       # - key: DB_PATH
-      #   value: /var/data/ilgam.db
+      #   value: /var/data/admarket.db
     # disk:
-    #   name: ilgam-data
+    #   name: admarket-data
     #   mountPath: /var/data
     #   sizeGB: 1

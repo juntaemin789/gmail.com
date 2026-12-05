@@ -1,8 +1,8 @@
 {
-  "name": "ilgam",
+  "name": "admarket",
   "version": "0.1.0",
   "private": true,
-  "description": "일용직 구인구직 직거래 플랫폼",
+  "description": "광고 게재·판매 웹사이트 (광고마당)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
