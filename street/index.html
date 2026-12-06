@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>광고마당 스트리트</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 도심 번화가의 밤. 짧고 단정한 안내
+   IDEA: 해 질 녘 큰길. 건물 외벽 대형 전광판, 1층 가게 간판, 인도 광고판이 곧 광고 자리
+   PICTURE: three.js로 그린 3D 거리와 사람 모양 캐릭터. 화면이 페이지의 주인공
+   COLOUR and TYPE: 밤하늘 남색 바탕, 네온 주황 강조. 제목은 Black Han Sans, 본문은 Noto Sans KR
+   LAYOUT: 꽉 찬 3D 화면 위에 작은 메뉴 → 아래에 지금 걸린 광고, 자리 요금 */
+:root{color-scheme:dark;--bg:#0b1020;--card:#151c30;--ink:#eef2fb;--muted:#9aa7c2;--line:#26304a;--acc:#ff7a3d;--acc-ink:#fff;--blue:#7fb0ff;--soft:#24203a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all}
+h1,h2,h3,.disp{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw)}
+.stage{position:relative;height:min(100svh,860px);min-height:520px;background:#111;touch-action:none;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.top{position:absolute;left:0;right:0;top:0;display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;padding:14px max(14px,2vw);pointer-events:none;background:linear-gradient(rgba(5,8,18,.7),transparent)}
+.top>*{pointer-events:auto}
+.top h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.05;flex:1 1 auto;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.top h1 small{display:block;font:14px/1.4 "Noto Sans KR",sans-serif;color:#d6def0;margin-top:4px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--acc);background:var(--acc);color:var(--acc-ink);cursor:pointer;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.ghost{background:rgba(10,14,28,.6);color:#ffb08a}
+button.plain{background:rgba(10,14,28,.65);border-color:#3a4566;color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:#dfe6f5;background:rgba(10,14,28,.65);border:1px solid #3a4566;border-radius:99px;padding:0 14px;min-height:44px}
+.dot{width:9px;height:9px;border-radius:50%;background:#3cc46b}
+.prompt{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);display:none;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.prompt.show{display:inline-flex}
+.help{position:absolute;left:14px;bottom:86px;background:rgba(10,14,28,.7);color:#dfe6f5;font-size:13px;padding:8px 12px;border-radius:10px;pointer-events:none;max-width:min(360px,70vw)}
+.chat{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;padding:14px max(14px,2vw);background:linear-gradient(transparent,rgba(5,8,18,.75))}
+.chat input{flex:1;background:rgba(10,14,28,.75);border-color:#3a4566}
+.tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:4px;white-space:nowrap;will-change:transform}
+.tag .nm{font-size:13px;font-weight:700;background:rgba(12,16,30,.8);color:#fff;border-radius:99px;padding:2px 10px}
+.tag.me .nm{background:rgba(255,122,61,.95)}
+.tag .bub{background:#fff;color:#141a2c;border-radius:14px;padding:6px 12px;font-size:14px;font-weight:700;max-width:240px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.tag .bub:empty{display:none}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:#dfe6f5;font-size:15px;background:#0b1020}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:#0f1527;color:var(--ink)}
+label{display:block;font-weight:700;font-size:14px;margin-top:12px}
+label input,label select,label textarea{margin-top:6px;font-weight:400}
+.hint{font-size:13px;color:var(--muted);margin:4px 0 0}
+section{padding:36px 0 8px}
+section h2{font-size:clamp(28px,3.4vw,40px);margin:0 0 6px;line-height:1.05}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:14px}
+.ad{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;text-align:left;padding:0;color:var(--ink);display:block;width:100%;min-height:0;font-weight:400}
+.ad .band{height:84px;display:flex;align-items:flex-end;padding:10px 14px;font-family:"Black Han Sans",sans-serif;font-size:24px;color:#fff;line-height:1.1}
+.ad div.b{padding:10px 14px 14px}
+.ad p{margin:0;color:var(--muted);font-size:14px}
+.ad .where{font-size:12px;color:var(--blue);font-weight:700;margin-bottom:4px}
+.empty{background:var(--card);border:2px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--muted)}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:16px;overflow:hidden;margin-top:14px}
+th,td{padding:12px 14px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--muted);font-weight:700}
+.num{text-align:right;white-space:nowrap}
+ol.steps{background:var(--card);border-radius:16px;padding:16px 16px 16px 38px;margin-top:14px}
+ol.steps li{margin:6px 0}
+footer{color:var(--muted);font-size:13px;padding:28px 0 40px}
+.ov{position:fixed;inset:0;background:rgba(4,7,16,.6);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:20;overflow-y:auto}
+.ov.show{display:flex}
+.modal{background:var(--card);color:var(--ink);border-radius:20px;width:min(560px,100%);overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);border:1px solid var(--line)}
+.modal .head{padding:20px;color:#fff;position:relative}
+.modal .head h2{margin:0;font-size:32px;line-height:1.05;padding-right:40px}
+.modal .head p{margin:6px 0 0;opacity:.95}
+.modal .body{padding:16px 20px 20px}
+.modal .x{position:absolute;right:12px;top:12px;background:rgba(0,0,0,.3);border:0;color:#fff;min-height:40px;min-width:40px;padding:0;border-radius:50%}
+.desc{white-space:pre-wrap;margin:0 0 12px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.sw{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.sw button{min-height:40px;min-width:40px;padding:0 10px;border-radius:10px;border:3px solid transparent;font-size:14px;font-weight:700;background:#0f1527;color:var(--ink)}
+.sw button.on{border-color:var(--blue)}
+.sw button.c{width:40px;padding:0}
+.creator{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;align-items:start}
+.creator canvas{width:170px;height:240px;border-radius:16px;background:#1a2340}
+.box{background:var(--soft);border-radius:12px;padding:12px;margin-top:12px;font-size:15px}
+.err{color:#ff8b7a;font-weight:700;font-size:14px;margin-top:10px}
+.ok{color:#5fe39a;font-weight:700}
+.req{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.req h3{margin:0;font-size:20px}
+.req .act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.req .act input{flex:1 1 160px;width:auto}
+@media(max-width:600px){.stage{height:82svh}.top h1 small{display:none}.creator{grid-template-columns:1fr}.creator canvas{margin:0 auto}.row{grid-template-columns:1fr}.help{display:none}.prompt{bottom:80px;max-width:92vw}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="cv" tabindex="0" aria-label="광고마당 스트리트 3D 거리. 방향키나 화면을 눌러 캐릭터를 움직입니다."></canvas>
+  <div class="tags" id="tags"></div>
+  <div class="loading" id="loading">거리를 불러오는 중…</div>
+  <div class="top">
+    <h1>광고마당 스트리트<small>내 캐릭터로 저녁 거리를 걸으며 전광판과 가게 간판 광고를 구경하세요.</small></h1>
+    <div class="btns">
+      <span class="pill"><span class="dot"></span><span id="online">혼자 걷는 중</span></span>
+      <button class="plain" id="b-char">내 캐릭터</button>
+      <button id="b-adv">광고 내기</button>
+      <button class="ghost" id="b-admin" hidden>운영자 관리</button>
+    </div>
+  </div>
+  <div class="help" id="help">걷기: 방향키·WASD 또는 땅을 누르기 · 둘러보기: 화면 끌기 · 광고를 누르면 그 앞으로 걸어가서 열려요</div>
+  <button class="prompt" id="prompt"></button>
+  <form class="chat" id="chat">
+    <input id="say" maxlength="40" placeholder="말하기 (엔터, 머리 위 말풍선으로 보여요)" aria-label="말하기">
+    <button>말하기</button>
+  </form>
+</div>
+
+<div class="wrap">
+<p class="hint" id="status"></p>
+<section>
+  <h2>지금 걸린 광고</h2>
+  <p class="hint">카드를 누르면 광고가 열리고, 캐릭터가 그 광고 앞으로 걸어갑니다.</p>
+  <div class="grid" id="list"></div>
+</section>
+<section>
+  <h2>광고 자리와 요금</h2>
+  <table><thead><tr><th>자리</th><th>어디에 보이나요</th><th class="num">1주</th><th class="num">빈자리</th></tr></thead><tbody id="prices"></tbody></table>
+  <ol class="steps">
+    <li><b>광고 내기</b>에서 원하는 자리와 기간을 고르고 광고 문구를 적어요.</li>
+    <li>안내된 계좌로 입금해요.</li>
+    <li>운영자가 입금을 확인하면 그 자리 전광판·간판이 바로 내 광고로 바뀌어요. 거리에 들어온 모든 사람이 보게 됩니다.</li>
+  </ol>
+</section>
+<footer>광고 내용과 상품·서비스에 대한 책임은 각 광고주에게 있습니다. 불법·선정적·허위 광고는 게재되지 않습니다.</footer>
+</div>
+
+<div class="ov" id="ov"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const won = (n) => Number(n).toLocaleString('ko-KR') + '원';
+const fmtDate = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+const httpsOnly = (v) => { const s = str(v, 300); try { return new URL(s).protocol === 'https:' ? s : ''; } catch { return ''; } };
+const DISP = '"Black Han Sans","Noto Sans KR",sans-serif';
+
+// ---------- 광고 자리 ----------
+const SLOTS = [
+  { id: 'main', kind: 'screen', name: '거리 끝 대형 전광판', where: '큰길 정면 건물 외벽, 거리 어디서나 보이는 자리', price: 50000 },
+  ...[[-1, -34], [-1, -18], [1, -34], [1, -18], [-1, 18], [-1, 34], [1, 18], [1, 34]].map(([s, z], i) => ({
+    id: 'shop' + (i + 1), kind: 'shop', name: `${i + 1}번 가게 간판`, where: '건물 1층 가게 간판, 누르면 가게 소개', price: 30000, side: s, z })),
+  ...[[-1, -26], [1, -26], [-1, 26], [1, 26]].map(([s, z], i) => ({ id: 'board' + (i + 1), kind: 'board', name: `인도 광고판 ${i + 1}`, where: '인도에 서 있는 양면 광고판', price: 15000, side: s, z }))
+];
+const KIND = { screen: '대형 전광판', shop: '가게 간판', board: '인도 광고판' };
+const AD_COLORS = ['#ff7a3d', '#e84a5f', '#2f6fd6', '#1f9e6e', '#8e5bd6', '#f2b134', '#22313f'];
+for (const s of SLOTS) {
+  if (s.kind === 'screen') { s.ax = 0; s.az = -46; s.r = 9; }
+  else if (s.kind === 'shop') { s.ax = s.side * 8.3; s.az = s.z; s.r = 3.6; }
+  else { s.ax = s.side * 7.4; s.az = s.z + (s.z < 0 ? 2.2 : -2.2); s.r = 2.6; }
+}
+
+// ---------- 캐릭터 설정 ----------
+const SKIN = ['#f6d3b5', '#e8b48a', '#c38658', '#7f5236'];
+const HAIRC = ['#1e1a18', '#5a3620', '#b7853a', '#9c3b30', '#5b4bb8', '#d9d2c4'];
+const TOPC = ['#d94f3d', '#e89a2e', '#2f9a5c', '#2f6bd0', '#7a4fc4', '#e5679a', '#2a2f3d'];
+const BOTC = ['#26324a', '#4d3c2b', '#6c7480', '#1f4870'];
+const HAIRS = ['짧은 머리', '긴 머리', '단발', '묶은 머리'];
+const ACCS = ['없음', '모자', '안경', '백팩'];
+const LIMITS = { skin: SKIN.length, hair: HAIRS.length, hc: HAIRC.length, top: TOPC.length, bot: BOTC.length, acc: ACCS.length };
+const cleanLook = (l) => { const o = {}; for (const k in LIMITS) { const v = Number(l && l[k]); o[k] = Number.isInteger(v) && v >= 0 && v < LIMITS[k] ? v : 0; } return o; };
+const randLook = () => { const o = {}; for (const k in LIMITS) o[k] = Math.floor(Math.random() * LIMITS[k]); return o; };
+
+// ---------- 상태 ----------
+let look = randLook(), myName = '', slotsData = {}, bank = null, myReq = null, allReqs = [], isAdmin = false;
+let db = null, user = null, room = null, myId = null, canWrite = null;
+let mySay = '', mySayUntil = 0;
+try { const s = JSON.parse(localStorage.getItem('street-char') || 'null'); if (s) { look = cleanLook(s.look); myName = str(s.name, 10); } } catch {}
+function cleanAd(d) {
+  if (!d) return null;
+  return { title: str(d.title, 18), sub: str(d.sub, 40), desc: String(d.desc == null ? '' : d.desc).slice(0, 300), name: str(d.name, 20),
+    link: httpsOnly(d.link), phone: str(d.phone, 20).replace(/[^\d-]/g, ''), color: AD_COLORS.includes(d.color) ? d.color : AD_COLORS[0],
+    until: Number(d.until) || 0, by: str(d.by, 80), sample: !!d.sample };
+}
+const liveAd = (id) => { const a = slotsData[id]; return a && a.until > Date.now() ? a : null; };
+
+// ---------- 창(모달) ----------
+const ov = $('ov'), modal = $('modal');
+const keys = new Set();
+let onClose = null;
+const modalOpen = () => ov.classList.contains('show');
+function openModal(html, close) { if (onClose) { const f = onClose; onClose = null; f(); } modal.innerHTML = html; ov.classList.add('show'); onClose = close || null; keys.clear(); const f = modal.querySelector('input,button.x'); f && f.focus(); }
+function closeModal() { ov.classList.remove('show'); modal.innerHTML = ''; const f = onClose; onClose = null; f && f(); }
+ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-close]')) closeModal(); });
+
+function openSlot(s) {
+  const ad = liveAd(s.id);
+  if (!ad) {
+    openModal(`<div class="head" style="background:#3a4566"><button class="x" data-close aria-label="닫기">✕</button>
+      <h2>${esc(s.name)}</h2><p>지금 비어 있는 광고 자리예요</p></div>
+      <div class="body"><p>${esc(s.where)}. 거리에 들어온 모든 사람이 이 앞을 지나가며 보게 됩니다.</p>
+      <div class="box">1주 <b>${won(s.price)}</b> · 2주 ${won(s.price * 2)} · 4주 ${won(s.price * 4)}</div>
+      <p style="margin-top:14px"><button id="m-go">이 자리에 광고 내기</button></p></div>`);
+    $('m-go').onclick = () => openAdvertise(s.id);
+    return;
+  }
+  const inside = s.kind === 'shop';
+  openModal(`<div class="head" style="background:${ad.color}"><button class="x" data-close aria-label="닫기">✕</button>
+    <h2>${esc(ad.title)}</h2><p>${esc(ad.sub)}</p></div>
+    <div class="body">
+      <p class="hint">${inside ? `${esc(s.name)} · 가게 안으로 들어왔어요` : esc(s.name)}</p>
+      ${ad.name ? `<p><b>${esc(ad.name)}</b></p>` : ''}
+      ${ad.desc ? `<p class="desc">${esc(ad.desc)}</p>` : ''}
+      ${ad.phone ? `<p>문의 전화: <b>${esc(ad.phone)}</b></p>` : ''}
+      <div class="btns">${ad.link ? `<a class="btn" href="${esc(ad.link)}" target="_blank" rel="noopener sponsored">홈페이지 방문하기</a>` : ''}<button class="plain" data-close>${inside ? '가게에서 나가기' : '닫기'}</button></div>
+      <p class="hint" style="margin-top:12px">${ad.sample ? '예시 광고 · ' : ''}${fmtDate(ad.until)}까지 게재 · 광고</p>
+    </div>`);
+}
+
+// ---------- 3D 거리 ----------
+const stage = $('stage'), cv = $('cv');
+let renderer, scene, camera, me = null, adMeshes = [], obstacles = [], slotTex = {};
+const peers = new Map();
+const isPhone = matchMedia('(max-width:600px)').matches;
+let yaw = 0, pitch = .2, camDist = 7, target = null, pendingSlot = null;
+const player = { x: 0, z: 22, rot: Math.PI, moving: false, phase: 0 };
+
+function canvasTex(w, h, draw, repeat) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function shade(hex, amt) { const n = parseInt(hex.slice(1), 16); const f = (v) => Math.max(0, Math.min(255, v + amt)); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
+
+function facadeTextures(seed, wall, glass) {
+  const r = rnd(seed), lit = [];
+  const map = canvasTex(256, 256, (c, w, h) => {
+    c.fillStyle = wall; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2000; i++) { c.fillStyle = `rgba(0,0,0,${r() * .06})`; c.fillRect(r() * w, r() * h, 2, 2); }
+    for (let fy = 0; fy < 4; fy++) for (let fx = 0; fx < 4; fx++) {
+      const x = fx * 64 + 10, y = fy * 64 + 12;
+      c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x - 2, y - 2, 48, 44);
+      c.fillStyle = glass; c.fillRect(x, y, 44, 40);
+      c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(x, y, 44, 8);
+      c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(x + 21, y, 2, 40);
+      lit.push(r() < .45 ? [x, y, r()] : null);
+    }
+  }, true);
+  const em = canvasTex(256, 256, (c, w, h) => {
+    c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+    for (const l of lit) if (l) { c.fillStyle = l[2] < .7 ? '#ffd38a' : '#cfe3ff'; c.globalAlpha = .55 + l[2] * .45; c.fillRect(l[0], l[1], 44, 40); }
+    c.globalAlpha = 1;
+  }, true);
+  return { map, em };
+}
+
+function fit(g, text, maxW, size, font, weight = '') {
+  let s = Math.round(size); g.font = `${weight} ${s}px ${font}`;
+  while (g.measureText(text).width > maxW && s > 16) { s -= 2; g.font = `${weight} ${s}px ${font}`; }
+  if (g.measureText(text).width <= maxW) return text;
+  let t = text; while (t.length > 1 && g.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…';
+}
+const SANS = '"Noto Sans KR",sans-serif';
+function drawAd(g, w, h, s, ad) {
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (ad) {
+    const grd = g.createLinearGradient(0, 0, w, h); grd.addColorStop(0, ad.color); grd.addColorStop(1, shade(ad.color, -40));
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(w * .85, h * .2, h * .6, 0, 7); g.fill();
+    g.fillStyle = '#fff';
+    if (s.kind === 'shop') g.fillText(fit(g, ad.title, w - 60, h * .62, DISP), w / 2, h * .54);
+    else {
+      g.fillText(fit(g, ad.title, w - 60, s.kind === 'board' ? h * .13 : h * .26, DISP), w / 2, h * .42);
+      g.fillText(fit(g, ad.sub, w - 60, s.kind === 'board' ? h * .055 : h * .1, SANS, 'bold'), w / 2, h * .62);
+      g.globalAlpha = .8; g.font = `${Math.round(h * .045)}px ${SANS}`; g.fillText('AD', w - 40, h - 26); g.globalAlpha = 1;
+    }
+  } else {
+    g.fillStyle = '#141a2c'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,255,255,.08)'; for (let x = 0; x < w; x += 24) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    g.fillStyle = '#ffb08a';
+    if (s.kind === 'shop') g.fillText(fit(g, '임대 · 광고 모집', w - 60, h * .5, DISP), w / 2, h * .54);
+    else {
+      g.fillText(fit(g, '광고 모집 중', w - 60, s.kind === 'board' ? h * .11 : h * .2, DISP), w / 2, h * .42);
+      g.fillStyle = '#dfe6f5';
+      g.fillText(fit(g, `1주 ${won(s.price)}`, w - 60, s.kind === 'board' ? h * .06 : h * .08, SANS, 'bold'), w / 2, h * .6);
+    }
+  }
+}
+function paintSlots() {
+  for (const s of SLOTS) {
+    const t = slotTex[s.id]; if (!t) continue;
+    const c = t.image, g = c.getContext('2d');
+    g.clearRect(0, 0, c.width, c.height); drawAd(g, c.width, c.height, s, liveAd(s.id)); t.needsUpdate = true;
+  }
+}
+
+function mat(color, opts) { return new THREE.MeshStandardMaterial({ color, roughness: .8, metalness: 0, ...opts }); }
+function box(w, h, d, m, x, y, z, shadow = true) {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z);
+  b.castShadow = shadow; b.receiveShadow = true; scene.add(b); return b;
+}
+
+function buildCity() {
+  const sky = canvasTex(4, 512, (g, w, h) => { const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, '#0d1633'); grd.addColorStop(.42, '#33325e'); grd.addColorStop(.47, '#c4606a'); grd.addColorStop(.5, '#f29a6b'); grd.addColorStop(.56, '#2a2235'); grd.addColorStop(1, '#2a2235'); g.fillStyle = grd; g.fillRect(0, 0, w, h); });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide, fog: false })));
+  scene.fog = new THREE.Fog('#3a2f48', 70, 230);
+  scene.add(new THREE.HemisphereLight('#a9b8ff', '#3b2b25', .55));
+  const sun = new THREE.DirectionalLight('#ffc596', 1.1);
+  sun.castShadow = true; sun.shadow.mapSize.set(isPhone ? 1024 : 2048, isPhone ? 1024 : 2048);
+  Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 200 });
+  scene.add(sun); scene.add(sun.target); scene.userData.sun = sun;
+
+  // 바닥·인도·차선
+  const asphalt = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#2b2d33'; g.fillRect(0, 0, w, h); const r = rnd(7); for (let i = 0; i < 5000; i++) { const v = 30 + r() * 40; g.fillStyle = `rgb(${v},${v},${v + 4})`; g.fillRect(r() * w, r() * h, 1.5, 1.5); } }, true);
+  asphalt.repeat.set(60, 60);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat('#ffffff', { map: asphalt, roughness: .95 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground); scene.userData.ground = ground;
+  const pave = (rw, rd) => { const t = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#9a948c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7c766f'; g.lineWidth = 3; for (let i = 0; i <= w; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); } }, true); t.repeat.set(rw / 1.2, rd / 1.2); return mat('#fff', { map: t, roughness: .9 }); };
+  for (const s of [-1, 1]) for (const h of [-1, 1]) box(4, .15, 48, pave(4, 48), s * 8, .075, h * 34, false);
+  for (const s of [-1, 1]) for (const h of [-1, 1]) box(20, .15, 4, pave(20, 4), h * 20, .075, s * 8, false);
+  for (const s of [-1, 1]) for (const h of [-1, 1]) box(4, .15, 4, pave(4, 4), s * 8, .075, h * 8, false);
+  const white = new THREE.MeshBasicMaterial({ color: '#d8d6cf' }), yellow = new THREE.MeshBasicMaterial({ color: '#d9a838' });
+  const flat = (w, d, m, x, z) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); p.rotation.x = -Math.PI / 2; p.position.set(x, .02, z); scene.add(p); };
+  for (const h of [-1, 1]) { flat(.12, 44, yellow, -.12, h * 34); flat(.12, 44, yellow, .12, h * 34); for (let z = 14; z < 56; z += 6) { flat(.12, 3, white, -3, h * z); flat(.12, 3, white, 3, h * z); } }
+  for (const h of [-1, 1]) for (let x = -5; x <= 5; x += 1.2) { flat(.7, 3, white, x, h * 11.5); flat(3, .7, white, h * 11.5, x); }
+  for (const h of [-1, 1]) for (let x = 14; x < 30; x += 6) flat(3, .12, white, h * x, 0);
+
+  // 건물
+  const WALLS = ['#8d8a86', '#a4826a', '#6f7884', '#b9a88f', '#7d6b63', '#9aa1a6', '#5f6670'];
+  const facades = WALLS.map((w, i) => facadeTextures(11 + i * 7, w, i % 2 ? '#24324a' : '#2c3a3f'));
+  const shopGlow = canvasTex(256, 128, (g, w, h) => { const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, '#ffe2b0'); grd.addColorStop(1, '#c98a4a'); g.fillStyle = grd; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(70,40,20,.55)'; for (let i = 0; i < 6; i++) g.fillRect(i * 44 + 8, 70, 30, 50); for (let i = 0; i < 4; i++) g.fillRect(0, 30 + i * 22, w, 3); g.fillStyle = 'rgba(0,0,0,.35)'; for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 4, h); });
+  let bi = 0;
+  const building = (x0, x1, z0, z1, hgt, front) => {
+    const f = facades[bi++ % facades.length], w = x1 - x0, d = z1 - z0;
+    const map = f.map.clone(), em = f.em.clone(); map.needsUpdate = em.needsUpdate = true;
+    map.repeat.set(Math.max(w, d) / 12, (hgt - 4.6) / 12); em.repeat.copy(map.repeat);
+    box(w, hgt - 4.6, d, mat('#fff', { map, emissiveMap: em, emissive: '#ffffff', emissiveIntensity: .9 }), (x0 + x1) / 2, 4.6 + (hgt - 4.6) / 2, (z0 + z1) / 2);
+    box(w, 4.6, d, mat('#3b3a3d', { roughness: .6 }), (x0 + x1) / 2, 2.3, (z0 + z1) / 2);
+    box(w + .3, .5, d + .3, mat('#5a5c61'), (x0 + x1) / 2, hgt + .25, (z0 + z1) / 2);
+    box(Math.min(3, w / 3), 1.4, Math.min(3, d / 3), mat('#777b80'), (x0 + x1) / 2 + w / 5, hgt + 1.2, (z0 + z1) / 2 - d / 5);
+    if (front) { const glass = new THREE.Mesh(new THREE.PlaneGeometry(front.len, 3.4), new THREE.MeshBasicMaterial({ map: shopGlow })); glass.position.set(front.x, 1.9, front.z); glass.rotation.y = front.ry; scene.add(glass); }
+  };
+  const heights = [26, 38, 20, 32, 46, 24, 30, 22, 42, 28, 34, 18];
+  let hi = 0;
+  for (const s of [-1, 1]) for (const cz of [-50, -34, -18, 18, 34, 50]) {
+    building(s < 0 ? -28 : 10.2, s < 0 ? -10.2 : 28, cz - 7.8, cz + 7.8, heights[hi++ % heights.length], { x: s * 10.17, z: cz, len: 13, ry: s < 0 ? Math.PI / 2 : -Math.PI / 2 });
+  }
+  building(-30, 30, -78, -58.2, 40, null);
+  building(-30, 30, 58.2, 76, 24, { x: 0, z: 58.17, len: 20, ry: Math.PI });
+  building(30.2, 48, -10, 10, 22, { x: 30.17, z: 0, len: 14, ry: -Math.PI / 2 });
+  building(-48, -30.2, -10, 10, 30, { x: -30.17, z: 0, len: 14, ry: Math.PI / 2 });
+  const far = mat('#1c2234', { emissive: '#0b0f1c' }), r = rnd(99);
+  for (let i = 0; i < 60; i++) { const a = r() * Math.PI * 2, d = 95 + r() * 90, w = 8 + r() * 14, hh = 20 + r() * 70; box(w, hh, w, far, Math.cos(a) * d, hh / 2, Math.sin(a) * d, false); }
+
+  // 가로등·가로수
+  const pole = mat('#2d3036', { metalness: .6, roughness: .4 }), lampM = new THREE.MeshBasicMaterial({ color: '#fff1c9' });
+  const lights = [];
+  for (const s of [-1, 1]) for (const z of [-49, -40, -12, 12, 40, 49]) {
+    box(.16, 5.6, .16, pole, s * 6.6, 2.8, z); box(1.4, .12, .2, pole, s * 6.0, 5.6, z);
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(.5, .12, .3), lampM); bulb.position.set(s * 5.5, 5.5, z); scene.add(bulb);
+    obstacles.push([s * 6.6, z, .3]);
+    if (Math.abs(z) === 12 || Math.abs(z) === 40) lights.push([s * 5.5, 5.3, z]);
+  }
+  for (const [x, y, z] of lights) { const p = new THREE.PointLight('#ffd9a0', 1.1, 18, 2); p.position.set(x, y, z); scene.add(p); }
+  const trunk = mat('#4a3426'), leaf = mat('#2f5a34', { roughness: 1 }), leaf2 = mat('#3d7040', { roughness: 1 }), planter = mat('#55585e');
+  for (const s of [-1, 1]) for (const z of [-44, -11, 11, 44, -54, 54]) {
+    box(1.3, .5, 1.3, planter, s * 8.9, .4, z);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(.12, .16, 3, 8), trunk); t.position.set(s * 8.9, 2, z); t.castShadow = true; scene.add(t);
+    for (const [dx, dy, dz, rr, m] of [[0, 4, 0, 1.4, leaf], [.5, 4.6, .3, 1, leaf2], [-.4, 4.4, -.4, 1.1, leaf]]) { const l = new THREE.Mesh(new THREE.IcosahedronGeometry(rr, 1), m); l.position.set(s * 8.9 + dx, dy, z + dz); l.castShadow = true; scene.add(l); }
+    obstacles.push([s * 8.9, z, .9]);
+  }
+  // 주차된 차
+  const carCols = ['#b8bcc2', '#20232a', '#8c1d1d', '#f0f0ee', '#2a4b7c'];
+  [[-4.6, -30, 0], [4.6, -44, 1], [-4.6, 40, 2], [4.6, 28, 3], [22, -4.4, 4]].forEach(([x, z, c], i) => {
+    const g = new THREE.Group(), cm = mat(carCols[c], { metalness: .5, roughness: .35 }), dark = mat('#14161a', { roughness: .3, metalness: .3 });
+    const rot = i === 4;
+    const add = (w, h, d, m, x2, y2, z2) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x2, y2, z2); b.castShadow = true; g.add(b); };
+    add(1.9, .7, 4.4, cm, 0, .75, 0); add(1.7, .6, 2.3, dark, 0, 1.4, -.2); add(1.72, .08, 2.2, cm, 0, 1.73, -.2);
+    for (const [wx, wz] of [[-.9, 1.4], [.9, 1.4], [-.9, -1.4], [.9, -1.4]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .28, 16), dark); w.rotation.z = Math.PI / 2; w.position.set(wx, .36, wz); g.add(w); }
+    const hl = new THREE.MeshBasicMaterial({ color: '#fff6d8' }), tl = new THREE.MeshBasicMaterial({ color: '#ff3b3b' });
+    add(.4, .15, .05, hl, -.6, .85, 2.21); add(.4, .15, .05, hl, .6, .85, 2.21); add(.4, .15, .05, tl, -.6, .85, -2.21); add(.4, .15, .05, tl, .6, .85, -2.21);
+    g.position.set(x, 0, z); if (rot) g.rotation.y = Math.PI / 2; scene.add(g);
+    for (const k of [-1.4, 0, 1.4]) obstacles.push(rot ? [x + k, z, 1.1] : [x, z + k, 1.1]);
+  });
+
+  // 광고 자리
+  for (const s of SLOTS) {
+    let w, h, cw, ch;
+    if (s.kind === 'screen') { w = 19; h = 10.5; cw = 1140; ch = 630; }
+    else if (s.kind === 'shop') { w = 11; h = 1.6; cw = 1024; ch = 150; }
+    else { w = 1.6; h = 2.4; cw = 400; ch = 600; }
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; slotTex[s.id] = t;
+    const m = new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
+    const addFace = (x, y, z, ry) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.y = ry; p.userData.slot = s; scene.add(p); adMeshes.push(p); };
+    if (s.kind === 'screen') {
+      box(w + 1, h + 1, .6, mat('#111318', { metalness: .4 }), 0, 12, -58);
+      addFace(0, 12, -57.65, 0);
+      const glow = new THREE.PointLight('#ffffff', 1.2, 40, 2); glow.position.set(0, 14, -52); scene.add(glow); s.glow = glow;
+    } else if (s.kind === 'shop') {
+      const fx = s.side * 10.1;
+      box(.3, h + .4, w + .4, mat('#1b1d22'), fx - s.side * .1, 4.8, s.z);
+      addFace(fx - s.side * .27, 4.8, s.z, s.side < 0 ? Math.PI / 2 : -Math.PI / 2);
+      const aw = new THREE.Mesh(new THREE.BoxGeometry(1.2, .12, 12), mat(AD_COLORS[SLOTS.indexOf(s) % AD_COLORS.length], { roughness: .6 }));
+      aw.position.set(fx - s.side * .6, 3.9, s.z); aw.rotation.z = s.side * .25; aw.castShadow = true; scene.add(aw);
+    } else {
+      const x = s.side * 7.4;
+      box(w + .2, h + .2, .3, mat('#2a2d33', { metalness: .5 }), x, 1.7, s.z);
+      box(.12, .5, .12, pole, x, .25, s.z);
+      addFace(x, 1.7, s.z + .16, 0); addFace(x, 1.7, s.z - .16, Math.PI);
+      obstacles.push([x, s.z, .95]);
+    }
+  }
+  paintSlots();
+}
+
+// ---------- 사람 모형 ----------
+function makePerson(lk) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const skin = mat(SKIN[lk.skin], { roughness: .6 }), hair = mat(HAIRC[lk.hc], { roughness: .7 }), top = mat(TOPC[lk.top]), bot = mat(BOTC[lk.bot]), shoe = mat('#1b1b1d', { roughness: .5 });
+  const add = (geo, m, x, y, z, parent = body) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+  add(new THREE.CylinderGeometry(.21, .18, .58, 14), top, 0, 1.17, 0);
+  add(new THREE.SphereGeometry(.21, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), top, 0, 1.45, 0).scale.set(1.15, .45, .8);
+  add(new THREE.CylinderGeometry(.18, .17, .16, 14), bot, 0, .84, 0);
+  add(new THREE.CylinderGeometry(.06, .07, .12, 10), skin, 0, 1.52, 0);
+  add(new THREE.SphereGeometry(.14, 20, 16), skin, 0, 1.69, 0).scale.set(.95, 1.1, 1);
+  const eyeM = new THREE.MeshBasicMaterial({ color: '#1a1412' });
+  add(new THREE.SphereGeometry(.018, 8, 6), eyeM, -.05, 1.7, .128); add(new THREE.SphereGeometry(.018, 8, 6), eyeM, .05, 1.7, .128);
+  add(new THREE.SphereGeometry(.15, 20, 12, 0, Math.PI * 2, 0, Math.PI * .5), hair, 0, 1.71, -.01).scale.set(1, 1.05, 1.05);
+  if (lk.hair === 1) add(new THREE.BoxGeometry(.3, .38, .12), hair, 0, 1.54, -.1);
+  if (lk.hair === 2) add(new THREE.CylinderGeometry(.16, .17, .16, 16, 1, true, Math.PI * .6, Math.PI * 1.8), hair, 0, 1.64, 0);
+  if (lk.hair === 3) { add(new THREE.SphereGeometry(.07, 10, 8), hair, 0, 1.74, -.16); add(new THREE.CylinderGeometry(.04, .02, .26, 8), hair, 0, 1.6, -.2); }
+  if (lk.acc === 1) { const cap = mat(TOPC[(lk.top + 3) % TOPC.length]); add(new THREE.SphereGeometry(.155, 18, 10, 0, Math.PI * 2, 0, Math.PI * .5), cap, 0, 1.73, 0); add(new THREE.CylinderGeometry(.11, .11, .02, 16), cap, 0, 1.75, .14); }
+  if (lk.acc === 2) { const gm = new THREE.MeshBasicMaterial({ color: '#111' }); for (const x of [-.05, .05]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(.032, .007, 6, 16), gm); ring.position.set(x, 1.7, .135); body.add(ring); } }
+  if (lk.acc === 3) add(new THREE.BoxGeometry(.3, .38, .14), mat('#3b3f48'), 0, 1.18, -.22);
+  const limb = (x, y, len, r, m, footM) => {
+    const piv = new THREE.Group(); piv.position.set(x, y, 0); body.add(piv);
+    add(new THREE.CylinderGeometry(r, r * .85, len, 10), m, 0, -len / 2, 0, piv);
+    if (footM) add(new THREE.BoxGeometry(.11, .07, .24), footM, 0, -len - .02, .05, piv);
+    else add(new THREE.SphereGeometry(r * .95, 8, 6), skin, 0, -len - .02, 0, piv);
+    return piv;
+  };
+  const legL = limb(-.09, .86, .8, .075, bot, shoe), legR = limb(.09, .86, .8, .075, bot, shoe);
+  const armL = limb(-.27, 1.42, .58, .055, top), armR = limb(.27, 1.42, .58, .055, top);
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(.35, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .25, depthWrite: false }));
+  sh.rotation.x = -Math.PI / 2; sh.position.y = .17; g.add(sh);
+  g.userData = { body, legL, legR, armL, armR };
+  return g;
+}
+function animatePerson(p, phase, moving) {
+  const u = p.userData, a = moving ? Math.sin(phase) : 0;
+  u.legL.rotation.x = a * .6; u.legR.rotation.x = -a * .6; u.armL.rotation.x = -a * .5; u.armR.rotation.x = a * .5;
+  u.body.position.y = moving ? Math.abs(Math.cos(phase)) * .04 : 0;
+}
+function makeTag(name, isMe) {
+  const el = document.createElement('div'); el.className = 'tag' + (isMe ? ' me' : '');
+  const bub = document.createElement('div'); bub.className = 'bub';
+  const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = name;
+  el.append(bub, nm); $('tags').appendChild(el);
+  return { el, bub, nm, said: '' };
+}
+const tmpV = window.THREE ? new THREE.Vector3() : null;
+function placeTag(tag, x, z, say) {
+  if (say !== tag.said) { tag.said = say; tag.bub.textContent = say; }
+  tmpV.set(x, 2.1, z).project(camera);
+  const d = Math.hypot(camera.position.x - x, camera.position.z - z);
+  if (tmpV.z > 1 || d > 45) { tag.el.style.display = 'none'; return; }
+  tag.el.style.display = '';
+  const w = stage.clientWidth, h = stage.clientHeight;
+  tag.el.style.transform = `translate(${(tmpV.x + 1) / 2 * w}px, ${(1 - tmpV.y) / 2 * h}px) translate(-50%, -100%)`;
+  tag.el.style.opacity = d > 30 ? String(Math.max(0, (45 - d) / 15)) : '1';
+}
+
+// ---------- 걷기 ----------
+const inStreet = (x, z, m) => (Math.abs(x) <= 10 - m && Math.abs(z) <= 57 - m) || (Math.abs(z) <= 10 - m && Math.abs(x) <= 30 - m);
+const walkable = (x, z, m = .35) => {
+  if (!inStreet(x, z, m)) return false;
+  for (const [ox, oz, r] of obstacles) if (Math.hypot(x - ox, z - oz) < r + m * .6) return false;
+  return true;
+};
+function step(dt) {
+  let fx = 0, fz = 0;
+  if (keys.has('arrowup') || keys.has('w')) fz -= 1;
+  if (keys.has('arrowdown') || keys.has('s')) fz += 1;
+  if (keys.has('arrowleft') || keys.has('a')) fx -= 1;
+  if (keys.has('arrowright') || keys.has('d')) fx += 1;
+  let dx = 0, dz = 0;
+  if (fx || fz) {
+    target = null; pendingSlot = null;
+    const s = Math.sin(yaw), c = Math.cos(yaw);
+    dx = fx * c + fz * s; dz = -fx * s + fz * c;
+  } else if (target) {
+    const tx = target.x - player.x, tz = target.z - player.z, d = Math.hypot(tx, tz);
+    if (d < .25) { target = null; if (pendingSlot) { const s = pendingSlot; pendingSlot = null; faceSlot(s); openSlot(s); } }
+    else { dx = tx / d; dz = tz / d; }
+  }
+  player.moving = !!(dx || dz);
+  if (!player.moving) return;
+  const len = Math.hypot(dx, dz), sp = 4.4 * dt, nx = player.x + dx / len * sp, nz = player.z + dz / len * sp;
+  const ox = player.x, oz = player.z;
+  if (walkable(nx, player.z)) player.x = nx;
+  if (walkable(player.x, nz)) player.z = nz;
+  let diff = Math.atan2(dx, dz) - player.rot; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rot += diff * Math.min(1, dt * 12);
+  player.phase += dt * 9;
+  if (target && Math.hypot(player.x - ox, player.z - oz) < sp * .2) { player.stuck = (player.stuck || 0) + dt; if (player.stuck > .4) { target = null; pendingSlot = null; player.stuck = 0; } } else player.stuck = 0;
+}
+function faceSlot(s) {
+  if (s.kind === 'screen') player.rot = Math.PI;
+  else if (s.kind === 'shop') player.rot = s.side < 0 ? -Math.PI / 2 : Math.PI / 2;
+  else player.rot = s.z < 0 ? Math.PI : 0;
+}
+function nearSlot() {
+  let best = null, bd = Infinity;
+  for (const s of SLOTS) { const d = Math.hypot(player.x - s.ax, player.z - s.az); if (d < s.r && d < bd) { bd = d; best = s; } }
+  return best;
+}
+
+// ---------- 조작 ----------
+let drag = null;
+function bindInput() {
+  addEventListener('keydown', (e) => {
+    if (modalOpen()) { if (e.key === 'Escape') closeModal(); return; }
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase();
+    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'].includes(k)) { keys.add(k); e.preventDefault(); $('help').hidden = true; }
+    if ((k === ' ' || k === 'enter') && (e.target === document.body || e.target === cv)) { const s = nearSlot(); if (s) { e.preventDefault(); openSlot(s); } }
+  });
+  addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  addEventListener('blur', () => keys.clear());
+  cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch {} });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) > 6) drag.moved = true;
+    if (drag.moved) { yaw -= dx * .006; pitch = Math.max(.08, Math.min(1.1, pitch + dy * .004)); drag.x = e.clientX; drag.y = e.clientY; }
+  });
+  cv.addEventListener('pointerup', (e) => {
+    if (!drag) return; const wasDrag = drag.moved; drag = null;
+    if (wasDrag) return;
+    $('help').hidden = true;
+    const r = cv.getBoundingClientRect(), ray = new THREE.Raycaster();
+    ray.setFromCamera({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 }, camera);
+    const hitAd = ray.intersectObjects(adMeshes)[0];
+    if (hitAd) { const s = hitAd.object.userData.slot; if (Math.hypot(player.x - s.ax, player.z - s.az) < s.r) { faceSlot(s); openSlot(s); } else { target = { x: s.ax, z: s.az }; pendingSlot = s; } return; }
+    const hit = ray.intersectObject(scene.userData.ground)[0];
+    if (hit && walkable(hit.point.x, hit.point.z, .2)) { target = { x: hit.point.x, z: hit.point.z }; pendingSlot = null; }
+  });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); camDist = Math.max(3.5, Math.min(14, camDist + e.deltaY * .01)); }, { passive: false });
+}
+
+// ---------- 그리기 ----------
+let last = performance.now(), presSent = 0, lastPres = '', myTag = null;
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function frame(t) {
+  const dt = Math.min(.05, (t - last) / 1000); last = t;
+  if (!modalOpen()) step(dt); else player.moving = false;
+  me.position.set(player.x, 0, player.z); me.rotation.y = player.rot; animatePerson(me, player.phase, player.moving);
+  const say = mySayUntil > t ? mySay : '';
+  for (const p of peers.values()) {
+    if (!p.obj) continue;
+    p.cx += (p.x - p.cx) * Math.min(1, dt * 8); p.cz += (p.z - p.cz) * Math.min(1, dt * 8);
+    let diff = p.r - p.cr; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); p.cr += diff * Math.min(1, dt * 10);
+    if (p.moving) p.phase += dt * 9;
+    p.obj.position.set(p.cx, 0, p.cz); p.obj.rotation.y = p.cr; animatePerson(p.obj, p.phase, p.moving);
+  }
+  let dist = camDist;
+  const fc = (d) => [player.x + Math.sin(yaw) * Math.cos(pitch) * d, player.z + Math.cos(yaw) * Math.cos(pitch) * d];
+  let [cx, cz] = fc(dist);
+  while (dist > 2.2 && !inStreet(cx, cz, .2)) { dist -= .3; [cx, cz] = fc(dist); }
+  camera.position.set(cx, 1.5 + Math.sin(pitch) * dist, cz);
+  camera.lookAt(player.x - Math.sin(yaw) * 4, 2.4, player.z - Math.cos(yaw) * 4);
+  const sun = scene.userData.sun; sun.position.set(player.x - 40, 30, player.z - 60); sun.target.position.set(player.x, 0, player.z);
+  const main = liveAd('main'); if (SLOTS[0].glow) SLOTS[0].glow.color.set(main ? main.color : '#6a7aa8');
+  const near = nearSlot(), pr = $('prompt');
+  if (near && !modalOpen()) {
+    const ad = liveAd(near.id);
+    pr.textContent = ad ? (near.kind === 'shop' ? `‘${ad.title}’ 들어가기` : `‘${ad.title}’ 광고 보기`) : `${near.name} · 광고 자리 보기`;
+    pr.dataset.slot = near.id; pr.classList.add('show');
+  } else pr.classList.remove('show');
+  renderer.render(scene, camera);
+  placeTag(myTag, player.x, player.z, say);
+  for (const p of peers.values()) if (p.obj) placeTag(p.tag, p.cx, p.cz, p.sayUntil > t ? p.say : '');
+  if (room && t - presSent > 100) {
+    const pres = { x: Math.round(player.x * 100) / 100, z: Math.round(player.z * 100) / 100, r: Math.round(player.rot * 100) / 100, m: player.moving ? 1 : 0, look, name: myName || '손님', say, sid: Math.round(mySayUntil) };
+    const key = JSON.stringify(pres);
+    if (key !== lastPres) { lastPres = key; presSent = t; room.presence(pres).catch(() => {}); }
+  }
+  requestAnimationFrame(frame);
+}
+function start3D() {
+  try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); }
+  catch { $('loading').textContent = '이 기기에서는 3D 거리를 열 수 없어요. 아래 목록에서 광고를 볼 수 있어요.'; return; }
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(55, 1, .1, 600);
+  buildCity();
+  me = makePerson(look); scene.add(me); myTag = makeTag(myName || '나', true);
+  new ResizeObserver(resize).observe(stage); resize();
+  bindInput();
+  $('loading').remove();
+  requestAnimationFrame(frame);
+  if (document.fonts) document.fonts.load('40px "Black Han Sans"').then(paintSlots).catch(() => {});
+}
+function rebuildMe() { if (!scene) return; scene.remove(me); me = makePerson(look); scene.add(me); myTag.nm.textContent = myName || '나'; }
+
+$('prompt').addEventListener('click', () => { const s = SLOTS.find((x) => x.id === $('prompt').dataset.slot); if (s) { faceSlot(s); openSlot(s); } });
+$('chat').addEventListener('submit', (e) => { e.preventDefault(); const v = str($('say').value, 40); if (!v) return; mySay = v; mySayUntil = performance.now() + 6000; $('say').value = ''; cv.focus(); });
+
+// ---------- 캐릭터 만들기 ----------
+let firstCreator = false;
+function openCreator(first) {
+  let draft = { ...look };
+  const row = (key, label, list, colors) => `<label>${label}</label><div class="sw" data-k="${key}">${list.map((v, i) =>
+    colors ? `<button type="button" class="c${draft[key] === i ? ' on' : ''}" data-i="${i}" style="background:${v}" aria-label="${label} ${i + 1}"></button>`
+      : `<button type="button" class="${draft[key] === i ? 'on' : ''}" data-i="${i}">${esc(v)}</button>`).join('')}</div>`;
+  openModal(`<div class="head" style="background:linear-gradient(120deg,#ff7a3d,#c4466a)">${first ? '' : '<button class="x" data-close aria-label="닫기">✕</button>'}
+    <h2>${first ? '거리에 들어가기 전에' : '내 캐릭터'}</h2><p>${first ? '거리를 걸어 다닐 내 캐릭터를 만들어 주세요.' : '언제든 다시 꾸밀 수 있어요.'}</p></div>
+    <div class="body"><div class="creator"><canvas id="pv" width="340" height="480"></canvas><div>
+      <label>이름 <input id="c-name" maxlength="10" value="${esc(myName)}" placeholder="머리 위에 보일 이름"></label>
+      ${row('skin', '피부', SKIN, true)}${row('hair', '머리 모양', HAIRS)}${row('hc', '머리 색', HAIRC, true)}
+      ${row('top', '윗옷', TOPC, true)}${row('bot', '바지', BOTC, true)}${row('acc', '꾸미기', ACCS)}
+    </div></div>
+    <div class="btns" style="margin-top:16px"><button id="c-ok">${first ? '거리로 들어가기' : '저장'}</button><button class="plain" id="c-rand" type="button">무작위</button></div></div>`);
+  let alive = true, pr = null, ps = null, pc = null, model = null, setModel = () => {};
+  if (window.THREE) {
+    try {
+      pr = new THREE.WebGLRenderer({ canvas: $('pv'), antialias: true, alpha: true });
+      pr.outputEncoding = THREE.sRGBEncoding; pr.setPixelRatio(1);
+      ps = new THREE.Scene(); ps.add(new THREE.HemisphereLight('#ffffff', '#554433', .9)); const dl = new THREE.DirectionalLight('#ffd8b0', .9); dl.position.set(2, 3, 4); ps.add(dl);
+      pc = new THREE.PerspectiveCamera(30, 340 / 480, .1, 50); pc.position.set(0, 1.15, 4.4); pc.lookAt(0, .95, 0);
+      setModel = () => { if (model) ps.remove(model); model = makePerson(cleanLook(draft)); ps.add(model); };
+      setModel();
+      const spin = (t) => { if (!alive) return; model.rotation.y = t / 1200; animatePerson(model, t / 160, true); pr.render(ps, pc); requestAnimationFrame(spin); };
+      requestAnimationFrame(spin);
+    } catch {}
+  }
+  const refresh = () => { modal.querySelectorAll('.sw').forEach((g) => g.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.i) === draft[g.dataset.k]))); setModel(); };
+  modal.querySelectorAll('.sw').forEach((g) => g.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; draft[g.dataset.k] = Number(b.dataset.i); refresh(); }));
+  $('c-rand').onclick = () => { draft = randLook(); refresh(); };
+  $('c-ok').onclick = () => {
+    look = cleanLook(draft); myName = str($('c-name').value, 10) || '손님';
+    try { localStorage.setItem('street-char', JSON.stringify({ look, name: myName })); } catch {}
+    if (db && myId) db.doc(`data/users/${myId}/char`).set({ look, name: myName }).catch(() => {});
+    firstCreator = false; closeModal(); rebuildMe();
+  };
+  onClose = () => { alive = false; if (pr) { pr.dispose(); if (pr.forceContextLoss) pr.forceContextLoss(); } };
+}
+$('b-char').onclick = () => openCreator(false);
+
+// ---------- 광고 내기 ----------
+function bankLine(r) {
+  return bank && bank.account ? `<div style="margin-top:6px">입금 계좌: ${esc(bank.name)} <b>${esc(bank.account)}</b> (예금주 ${esc(bank.holder)})<br>금액 <b>${won(r.total)}</b> · 입금자명 <b>${esc(r.depositor)}</b></div>`
+    : '<div style="margin-top:6px">입금 계좌는 운영자가 곧 안내해 드려요.</div>';
+}
+function openAdvertise(preset) {
+  const reqHtml = myReq ? `<div class="box">내 신청: <b>${esc(myReq.title)}</b> (${esc((SLOTS.find((s) => s.id === myReq.slot) || {}).name || '')}, ${myReq.weeks}주 ${won(myReq.total)}) —
+    ${myReq.status === 'approved' ? '<span class="ok">게재 중</span>' : myReq.status === 'rejected' ? `반려됨${myReq.reason ? ': ' + esc(myReq.reason) : ''}` : '입금 확인 대기 중'}
+    ${myReq.status === 'pending' ? bankLine(myReq) : ''}<div class="hint">새로 신청하면 이 신청이 바뀝니다.</div></div>` : '';
+  const can = db && myId && canWrite !== false;
+  const opts = SLOTS.map((s) => { const a = liveAd(s.id); return `<option value="${s.id}"${s.id === preset ? ' selected' : ''}>${esc(s.name)} · 1주 ${won(s.price)}${a ? ` (사용 중 ~${fmtDate(a.until)})` : ''}</option>`; }).join('');
+  openModal(`<div class="head" style="background:linear-gradient(120deg,#2f6fd6,#7a4fc4)"><button class="x" data-close aria-label="닫기">✕</button><h2>광고 내기</h2><p>거리의 전광판과 간판에 내 가게를 걸어 보세요.</p></div>
+  <div class="body">${reqHtml}
+  ${can ? `<form id="adf" novalidate>
+    <label>광고 자리<select name="slot">${opts}</select></label>
+    <div class="row"><label>기간<select name="weeks"><option value="1">1주</option><option value="2">2주</option><option value="4">4주</option></select></label>
+    <label>상호 <input name="name" maxlength="20" placeholder="예: OO버거 강남점"></label></div>
+    <label>광고 문구 (18자) <input name="title" maxlength="18" placeholder="예: 수제버거 OO버거"></label>
+    <label>한 줄 소개 (40자) <input name="sub" maxlength="40" placeholder="예: 오픈 기념 전 메뉴 20% 할인"></label>
+    <label>자세한 소개 (광고를 누르면 보여요) <textarea name="desc" rows="3" maxlength="300" placeholder="영업시간, 위치, 메뉴, 이벤트"></textarea></label>
+    <div class="row"><label>홈페이지 (https://) <input name="link" maxlength="300" placeholder="https://"></label><label>문의 전화 <input name="phone" maxlength="20" inputmode="tel"></label></div>
+    <label>광고 색</label><div class="sw" id="colors">${AD_COLORS.map((c, i) => `<button type="button" class="c${i ? '' : ' on'}" data-c="${c}" style="background:${c}" aria-label="색 ${i + 1}"></button>`).join('')}</div>
+    <label>입금자명 <input name="depositor" maxlength="20"></label>
+    <div class="box" id="total"></div>
+    <p class="err" id="adErr" hidden></p>
+    <button style="margin-top:14px" id="adSend">신청하기</button>
+  </form>` : `<div class="box">광고 신청은 이 페이지에 참여자(Contributor) 이상으로 초대받아 로그인한 사람만 할 수 있어요. 페이지 주인에게 초대를 부탁해 주세요.</div>`}
+  </div>`);
+  if (!can) return;
+  const f = $('adf'); let color = AD_COLORS[0];
+  const total = () => { const s = SLOTS.find((x) => x.id === f.slot.value); $('total').innerHTML = `결제 금액 <b>${won(s.price * Number(f.weeks.value))}</b> (${esc(s.name)}, ${f.weeks.value}주)`; };
+  f.addEventListener('change', total); total();
+  $('colors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; color = b.dataset.c; $('colors').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = (m) => { $('adErr').textContent = m; $('adErr').hidden = !m; };
+    const v = (k) => str(f[k].value, 300);
+    if (!v('name') || !v('title') || !v('sub')) return err('상호, 광고 문구, 한 줄 소개를 적어 주세요.');
+    if (v('link') && !httpsOnly(v('link'))) return err('홈페이지 주소는 https:// 로 시작해야 해요.');
+    if (!v('depositor')) return err('입금자명을 적어 주세요.');
+    const s = SLOTS.find((x) => x.id === f.slot.value), weeks = Number(f.weeks.value);
+    const data = { slot: s.id, weeks, total: s.price * weeks, name: str(f.name.value, 20), title: str(f.title.value, 18), sub: str(f.sub.value, 40),
+      desc: String(f.desc.value).slice(0, 300), link: httpsOnly(v('link')), phone: str(f.phone.value, 20), color, depositor: str(f.depositor.value, 20), status: 'pending', at: Date.now() };
+    $('adSend').disabled = true;
+    try { await db.doc('requests/' + myId).set(data); myReq = { ...data }; openAdvertise(); }
+    catch (x) { err(x && x.code === 'invalid_argument' ? '신청 권한이 없어요. 페이지 주인에게 참여자 초대를 부탁해 주세요.' : '지금은 저장할 수 없어요. 잠시 뒤 다시 시도해 주세요.'); $('adSend').disabled = false; }
+  });
+}
+$('b-adv').onclick = () => openAdvertise();
+
+// ---------- 운영자 ----------
+function openAdmin() {
+  const pend = allReqs.filter((r) => r.status === 'pending');
+  const live = SLOTS.filter((s) => liveAd(s.id));
+  openModal(`<div class="head" style="background:#22313f"><button class="x" data-close aria-label="닫기">✕</button><h2>운영자 관리</h2><p>입금을 확인하고 광고를 걸어 주세요.</p></div>
+  <div class="body">
+    <h3 style="margin:0">입금 계좌</h3>
+    <div class="row"><label>은행 <input id="k-name" value="${esc(bank && bank.name)}"></label><label>계좌번호 <input id="k-acc" value="${esc(bank && bank.account)}"></label></div>
+    <label>예금주 <input id="k-holder" value="${esc(bank && bank.holder)}"></label>
+    <p><button class="plain" id="k-save">계좌 저장</button> <span id="k-msg" class="ok"></span></p>
+    <h3 style="margin:18px 0 0">처리할 신청 (${pend.length})</h3>
+    ${pend.length ? pend.map((r) => { const s = SLOTS.find((x) => x.id === r.slot) || {}; const cur = liveAd(r.slot); const busy = cur && cur.by !== r.id;
+      return `<div class="req" data-id="${esc(r.id)}"><h3>${esc(r.title)} <span class="hint">${esc(r.name)}</span></h3>
+      <div class="hint">${esc(s.name)} · ${r.weeks}주 · <b>${won(r.total)}</b> · 입금자명 <b>${esc(r.depositor)}</b></div>
+      <div class="hint">${esc(r.sub)}${r.link ? ' · ' + esc(r.link) : ''}</div>
+      <div class="act"><button data-a="ok"${busy ? ' disabled' : ''}>${busy ? `자리 사용 중 (~${fmtDate(cur.until)})` : '입금 확인 · 걸기'}</button>
+      <input data-reason placeholder="반려 사유"><button class="ghost" data-a="no">반려</button></div></div>`; }).join('') : '<p class="hint">새 신청이 없어요.</p>'}
+    <h3 style="margin:18px 0 0">걸려 있는 광고 (${live.length})</h3>
+    ${live.map((s) => `<div class="req"><b>${esc(liveAd(s.id).title)}</b> <span class="hint">${esc(s.name)} · ${fmtDate(liveAd(s.id).until)}까지</span>
+      <div class="act"><button class="ghost" data-down="${s.id}">내리기</button></div></div>`).join('') || '<p class="hint">없어요.</p>'}
+  </div>`);
+  $('k-save').onclick = async () => {
+    try { await db.doc('config/bank').set({ name: str($('k-name').value, 20), account: str($('k-acc').value, 40), holder: str($('k-holder').value, 20) }); $('k-msg').textContent = '저장했어요'; }
+    catch { $('k-msg').textContent = '저장하지 못했어요'; }
+  };
+  modal.onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.down) { b.disabled = true; await db.doc('slots/' + b.dataset.down).delete().catch(() => {}); return openAdmin(); }
+    const boxEl = b.closest('.req[data-id]'); if (!boxEl || !b.dataset.a) return;
+    const r = allReqs.find((x) => x.id === boxEl.dataset.id); if (!r) return;
+    b.disabled = true;
+    try {
+      if (b.dataset.a === 'ok') {
+        const cur = liveAd(r.slot), start = cur && cur.by === r.id ? cur.until : Date.now(), until = start + r.weeks * 7 * 86400000;
+        await db.doc('slots/' + r.slot).set({ title: r.title, sub: r.sub, desc: r.desc, name: r.name, link: r.link, phone: r.phone, color: r.color, until, by: r.id, at: Date.now() });
+        await db.doc('requests/' + r.id).update({ status: 'approved', until });
+      } else await db.doc('requests/' + r.id).update({ status: 'rejected', reason: str(boxEl.querySelector('[data-reason]').value, 100) });
+    } catch { b.disabled = false; return; }
+    openAdmin();
+  };
+  onClose = () => { modal.onclick = null; };
+}
+$('b-admin').onclick = openAdmin;
+
+// ---------- 목록·요금표 ----------
+function renderList() {
+  const live = SLOTS.filter((s) => liveAd(s.id));
+  $('list').innerHTML = live.length ? live.map((s) => { const a = liveAd(s.id);
+    return `<button class="ad" data-s="${s.id}"><div class="band" style="background:linear-gradient(120deg,${a.color},${shade(a.color, -50)})">${esc(a.title)}</div><div class="b"><div class="where">${esc(s.name)}</div><p>${esc(a.sub)}</p></div></button>`; }).join('')
+    : `<div class="empty">${db ? '아직 걸린 광고가 없어요. 첫 광고의 주인공이 되어 보세요!' : '광고를 불러오는 중이에요…'}</div>`;
+  $('prices').innerHTML = Object.keys(KIND).map((k) => { const list = SLOTS.filter((s) => s.kind === k);
+    return `<tr><td><b>${KIND[k]}</b></td><td>${esc(list[0].where)}</td><td class="num">${won(list[0].price)}</td><td class="num">${list.filter((s) => !liveAd(s.id)).length}/${list.length}</td></tr>`; }).join('');
+  if (scene) paintSlots();
+}
+$('list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  const s = SLOTS.find((x) => x.id === b.dataset.s); target = { x: s.ax, z: s.az }; pendingSlot = null; openSlot(s);
+  stage.scrollIntoView({ behavior: 'auto', block: 'start' });
+});
+renderList();
+setInterval(renderList, 60000);
+
+// ---------- 함께 쓰는 데이터와 실시간 접속 ----------
+function setStatus(m) { $('status').textContent = m; }
+async function connect() {
+  if (typeof claude === 'undefined' || !claude.use) { setStatus('이 화면에서는 광고 정보를 불러올 수 없어요.'); return; }
+  const [d, u, r] = await Promise.all([claude.use('db'), claude.use('user'), claude.use('room')].map((p) => p.catch(() => null)));
+  db = d; user = u; room = r;
+  if (user) {
+    myId = await user.id().catch(() => null);
+    isAdmin = !!(await user.canEdit().catch(() => false));
+    canWrite = await user.can('data.write').catch(() => null);
+    $('b-admin').hidden = !isAdmin;
+  }
+  if (db) {
+    const timer = setTimeout(() => setStatus('광고 정보를 아직 불러오지 못했어요. 연결을 기다리는 중이에요.'), 10000);
+    db.collection('slots').onSnapshot((snap) => {
+      if (!snap.metadata.fromCache) { clearTimeout(timer); setStatus(''); }
+      const o = {}; for (const doc of snap.docs) if (SLOTS.some((s) => s.id === doc.id)) o[doc.id] = cleanAd(doc.data());
+      slotsData = o; renderList();
+    }, () => { clearTimeout(timer); setStatus('광고 정보를 불러올 수 없어요.'); });
+    db.doc('config/bank').onSnapshot((s) => { const v = s.exists ? s.data() : null; bank = v ? { name: str(v.name, 20), account: str(v.account, 40), holder: str(v.holder, 20) } : null; }, () => {});
+    if (myId) {
+      db.doc('requests/' + myId).onSnapshot((s) => { if (!s.exists) { myReq = null; return; } const v = s.data(); myReq = { ...cleanAd(v), slot: str(v.slot, 10), weeks: Number(v.weeks) || 1, total: Number(v.total) || 0, depositor: str(v.depositor, 20), status: str(v.status, 10), reason: str(v.reason, 100) }; }, () => {});
+      db.doc(`data/users/${myId}/char`).get().then((s) => {
+        if (!s.exists) return;
+        const v = s.data(); look = cleanLook(v.look); myName = str(v.name, 10);
+        try { localStorage.setItem('street-char', JSON.stringify({ look, name: myName })); } catch {}
+        if (firstCreator && modalOpen()) { firstCreator = false; closeModal(); }
+        rebuildMe();
+      }).catch(() => {});
+    }
+    if (isAdmin) db.collection('requests').onSnapshot((snap) => {
+      allReqs = snap.docs.map((doc) => { const v = doc.data(); return { ...cleanAd(v), id: doc.id, slot: str(v.slot, 10), weeks: Number(v.weeks) || 1, total: Number(v.total) || 0, depositor: str(v.depositor, 20), status: str(v.status, 10), at: Number(v.at) || 0 }; }).sort((a, b) => a.at - b.at);
+      const n = allReqs.filter((x) => x.status === 'pending').length;
+      $('b-admin').textContent = n ? `운영자 관리 (신청 ${n})` : '운영자 관리';
+    }, () => {});
+  } else {
+    setStatus('지금은 광고 정보를 불러올 수 없어 빈 자리만 보여요. claude.ai에 로그인하면 광고가 보입니다.');
+    $('list').innerHTML = '<div class="empty">로그인하면 걸린 광고를 볼 수 있어요.</div>';
+  }
+  if (room) {
+    room.onPeers((ch) => {
+      const seen = new Set();
+      for (const p of ch.peers) {
+        if (p.sameTab || p.kind !== 'viewer') continue;
+        const pr = p.presence || {}; if (typeof pr.x !== 'number' || typeof pr.z !== 'number') continue;
+        seen.add(p.peer);
+        const lk = cleanLook(pr.look), name = str(pr.name, 10) || '손님', key = JSON.stringify(lk) + name;
+        const x = Math.max(-30, Math.min(30, pr.x)), z = Math.max(-58, Math.min(58, pr.z));
+        let q = peers.get(p.peer);
+        if (!q) { q = { cx: x, cz: z, cr: 0, phase: 0, sayUntil: 0, lastSid: 0 }; peers.set(p.peer, q); }
+        if (scene && q.key !== key) { if (q.obj) scene.remove(q.obj); q.obj = makePerson(lk); scene.add(q.obj); if (!q.tag) q.tag = makeTag(name, false); q.tag.nm.textContent = name; q.key = key; }
+        q.x = x; q.z = z; q.r = Number(pr.r) || 0; q.moving = pr.m === 1;
+        const say = str(pr.say, 40);
+        if (say && pr.sid !== q.lastSid) { q.lastSid = pr.sid; q.say = say; q.sayUntil = performance.now() + 6000; }
+      }
+      for (const [k, q] of [...peers]) if (!seen.has(k)) { if (q.obj && scene) scene.remove(q.obj); if (q.tag) q.tag.el.remove(); peers.delete(k); }
+      $('online').textContent = peers.size ? `지금 ${peers.size + 1}명이 거리에 있어요` : '혼자 걷는 중';
+    }, () => {});
+  }
+}
+
+if (window.THREE) start3D(); else $('loading').textContent = '3D 거리를 불러오지 못했어요. 아래 목록에서 광고를 볼 수 있어요.';
+if (!myName) { firstCreator = true; openCreator(true); }
+connect();
+}
+</script>
+</body>
+</html>
