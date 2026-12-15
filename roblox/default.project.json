@@ -1,0 +1,15 @@
+{
+  "name": "LavaEscapeObby",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "ObbyServer": { "$path": "src/server/ObbyServer.server.luau" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "ObbyClient": { "$path": "src/client/ObbyClient.client.luau" }
+      }
+    },
+    "Lighting": { "$properties": { "ClockTime": 17.5 } }
+  }
+}
