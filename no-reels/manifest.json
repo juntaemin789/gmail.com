@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "인스타 릴스 차단",
+  "version": "1.0.0",
+  "description": "인스타그램 웹에서 DM과 스토리는 그대로 두고 릴스만 막습니다.",
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*", "https://instagram.com/*"],
+      "js": ["no-reels.user.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
