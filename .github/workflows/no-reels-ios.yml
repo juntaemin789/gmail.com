@@ -1,0 +1,50 @@
+name: 노릴스 아이폰 앱 빌드
+on:
+  workflow_dispatch:
+  push:
+    paths: ['no-reels/ios/**', 'no-reels/no-reels.user.js', '.github/workflows/no-reels-ios.yml']
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 설치 파일(IPA) 만들기
+        working-directory: no-reels/ios
+        run: |
+          xcodebuild -project NoReels.xcodeproj -target NoReels -configuration Release \
+            -sdk iphoneos SYMROOT="$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO build
+          cd "$RUNNER_TEMP"
+          mkdir Payload
+          cp -R build/Release-iphoneos/NoReels.app Payload/
+          test -f Payload/NoReels.app/no-reels.user.js
+          zip -qry NoReels.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NoReels-ipa
+          path: ${{ runner.temp }}/NoReels.ipa
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 시뮬레이터에서 실행 확인
+        working-directory: no-reels/ios
+        run: |
+          xcodebuild -project NoReels.xcodeproj -target NoReels -configuration Debug \
+            -sdk iphonesimulator SYMROOT="$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO build
+          ID=$(xcrun simctl list devices available | grep -m1 -E 'iPhone' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID"
+          xcrun simctl install "$ID" "$RUNNER_TEMP/build/Debug-iphonesimulator/NoReels.app"
+          xcrun simctl launch "$ID" com.example.noreels
+          sleep 25
+          xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/screen.png"
+          xcrun simctl spawn "$ID" launchctl list | grep com.example.noreels
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-screenshot
+          path: ${{ runner.temp }}/screen.png
