@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>생활 도구함</title>
+<meta name="claude:search" content="매일 쓰는 여섯 가지 도구를 한 화면에 모은 한국어 생활 앱. 장보기 체크리스트, 냉장고 소비기한 관리, 더치페이 정산, 단가 비교, 할인 계산, 랜덤 뽑기를 탭으로 골라 쓴다. 마트 가격표처럼 노랑, 빨강, 검정으로 꾸몄다.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd60a,#1b1909);--ink:light-dark(#17150a,#fff6cf);--card:light-dark(#fff,#2b2814);--line:light-dark(#17150a,#756d3c);--soft:light-dark(#fff3b0,#3a3518);--red:light-dark(#d4161c,#ff7a70);--on:light-dark(#fff,#1b1909)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR","Apple SD Gothic Neo",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:720px;margin:auto;padding:20px 16px 96px}
+h1,h2,.big,nav a{font-family:"Do Hyeon","Apple SD Gothic Neo",sans-serif;font-weight:400}
+h1{font-size:36px;line-height:1.05;margin:0 0 14px}
+h2{font-size:28px;line-height:1.1;margin:0 0 14px}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+nav a{display:grid;place-items:center;min-height:52px;font-size:20px;color:var(--ink);text-decoration:none;border:2px solid var(--line);border-radius:10px}
+nav a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+section{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:20px 16px}
+form,.f{display:grid;gap:12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:14px;font-weight:700}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit;min-height:46px;border-radius:9px;width:100%}
+input,select,textarea{background:var(--bg);background:light-dark(#fff,#1b1909);border:1.5px solid var(--line);padding:9px 11px;font-weight:400}
+button{border:0;background:var(--red);color:var(--on);font-weight:700;cursor:pointer;padding:8px 14px}
+button.sub{background:var(--soft);color:var(--ink)}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{width:auto;flex:0 1 auto}
+.out{background:var(--soft);border-radius:10px;padding:16px;margin-top:16px}
+.out p{margin:0}.big{font-size:44px;line-height:1.1;color:var(--red)}
+ul{list-style:none;padding:0;margin:14px 0}
+li{display:flex;align-items:center;gap:8px;border-bottom:1px solid light-dark(#ddd6b0,#4b451f);padding:4px 0}
+li label{display:flex;flex:1;align-items:center;gap:12px;min-height:46px;font-size:17px;font-weight:400}
+li input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--red)}
+li .nm{flex:1;font-size:17px}li small{display:block;font-size:13px}
+li button{width:auto;font-size:14px;flex:none}
+.done{text-decoration:line-through;opacity:.6}
+.d{font:22px "Do Hyeon",sans-serif;flex:none;width:84px}.hot{color:var(--red)}
+.note{font-size:14px;margin:12px 0 0}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:460px;margin:auto;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;min-height:56px}
+#toast span{flex:1}#toast button{width:auto}
+</style></head><body><main>
+<h1>생활 도구함</h1>
+<nav id="nav" aria-label="도구"></nav>
+<p id="status" class="note" role="status" style="margin:0 0 12px" hidden></p>
+
+<section id="p-shop"><h2>장보기</h2>
+<form id="shopForm"><label>살 것<input id="shopName" autocomplete="off" maxlength="60" placeholder="예: 우유 1L" required></label><button>추가</button></form>
+<div class="row" id="quick" style="margin-top:10px"></div>
+<ul id="shopList"></ul>
+<button class="sub" id="shopClear">산 것 모두 지우기</button></section>
+
+<section id="p-fridge" hidden><h2>냉장고 소비기한</h2>
+<form id="fridgeForm"><div class="two"><label>음식<input id="fName" autocomplete="off" maxlength="60" placeholder="예: 두부" required></label><label>소비기한<input id="fDate" type="date" required></label></div><button>넣기</button></form>
+<ul id="fridgeList"></ul></section>
+
+<section id="p-split" hidden><h2>더치페이</h2>
+<div class="f"><label>총금액 (원)<input id="sTotal" inputmode="numeric" value="58,000" data-money></label>
+<div class="two"><label>나를 포함한 인원<input id="sN" inputmode="numeric" value="3"></label><label>끝자리 버림<select id="sUnit"><option value="1">1원까지</option><option value="10">10원 단위</option><option value="100" selected>100원 단위</option><option value="1000">1,000원 단위</option></select></label></div>
+<label>받을 곳 (선택)<input id="sTo" autocomplete="off" placeholder="예: 은행과 계좌번호"></label></div>
+<div class="out" aria-live="polite"><p>한 명이 보낼 돈</p><p class="big" id="sOut"></p><p id="sMe"></p></div>
+<button id="sCopy" style="margin-top:12px">보낼 메시지 복사</button></section>
+
+<section id="p-unit" hidden><h2>어느 게 더 쌀까</h2>
+<div class="f"><label>단위<select id="uKind"><option value="100g">g (100g당)</option><option value="100ml">ml (100ml당)</option><option value="1개">개, 장, 롤 (1개당)</option></select></label>
+<div class="two"><label>A 가격 (원)<input id="aP" inputmode="numeric" value="4,980" data-money></label><label>B 가격 (원)<input id="bP" inputmode="numeric" value="8,900" data-money></label>
+<label>A 한 개 용량<input id="aQ" inputmode="decimal" value="500"></label><label>B 한 개 용량<input id="bQ" inputmode="decimal" value="1000"></label>
+<label>A 묶음 수<input id="aC" inputmode="numeric" value="1"></label><label>B 묶음 수<input id="bC" inputmode="numeric" value="1"></label></div></div>
+<div class="out" aria-live="polite"><p class="big" id="uOut"></p><p id="uA"></p><p id="uB"></p></div></section>
+
+<section id="p-sale" hidden><h2>할인 계산</h2>
+<div class="f"><label>정가 (원)<input id="dP" inputmode="numeric" value="39,000" data-money></label>
+<div class="two"><label>할인 (%)<input id="d1" inputmode="decimal" value="30"></label><label>추가 할인 (%)<input id="d2" inputmode="decimal" value="10"></label></div>
+<label>쿠폰 (원)<input id="dC" inputmode="numeric" value="0" data-money></label></div>
+<div class="out" aria-live="polite"><p>실제로 낼 돈</p><p class="big" id="dOut"></p><p id="dSave"></p></div></section>
+
+<section id="p-pick" hidden><h2>대신 골라줘</h2>
+<div class="f"><label>후보 (쉼표나 줄바꿈으로 구분)<textarea id="kList" rows="4">김치찌개, 돈가스, 비빔밥, 쌀국수, 햄버거</textarea></label>
+<div class="row" id="presets"></div>
+<button id="kGo">하나 뽑기</button></div>
+<div class="out" aria-live="polite"><p id="kMsg">버튼을 누르면 골라 드려요</p><p class="big" id="kOut"></p></div></section>
+</main>
+<div id="toast" role="status" hidden><span></span><button class="sub">되돌리기</button></div>
+<script>{
+const $=i=>document.getElementById(i),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const num=i=>{const s=$(i).value.replace(/[,\s원%]/g,'');const n=s===''?NaN:Number(s);return n>=0&&isFinite(n)?n:NaN};
+
+// 탭
+const tabs={shop:'장보기',fridge:'냉장고',split:'더치페이',unit:'단가 비교',sale:'할인 계산',pick:'뽑기'};
+for(const k in tabs)$('nav').append(el('a',{href:'#'+k,textContent:tabs[k],id:'t-'+k}));
+const show=()=>{const h=location.hash.slice(1),v=tabs[h]?h:'shop';for(const k in tabs){$('p-'+k).hidden=k!==v;k===v?$('t-'+k).setAttribute('aria-current','page'):$('t-'+k).removeAttribute('aria-current')}};
+addEventListener('hashchange',show);show();
+
+// 입력값 기억 (이 기기)
+const fields=[...document.querySelectorAll('main input,main select,main textarea')],KEY='life-tools-v1';
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(fields.map(e=>[e.id,e.value]))))}catch{}};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');for(const e of fields)if(typeof s[e.id]==='string')e.value=s[e.id]}catch{}
+
+// 토스트
+let timer,undo;
+const toast=(m,u)=>{$('toast').firstElementChild.textContent=m;$('toast').lastElementChild.hidden=!u;undo=u;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,u?6000:2500)};
+$('toast').lastElementChild.onclick=()=>{$('toast').hidden=true;undo?.()};
+
+// 계산
+let splitMsg='';
+const calc=()=>{
+  const t=num('sTotal'),n=num('sN'),u=+$('sUnit').value,ok=t>0&&Number.isInteger(n)&&n>=2;
+  $('sCopy').disabled=!ok;
+  if(ok){const e=Math.floor(t/n/u)*u,to=$('sTo').value.trim();$('sOut').textContent=won(e);$('sMe').textContent=`내 몫은 ${won(t-e*(n-1))}`;splitMsg=`총 ${won(t)}, ${n}명이서 한 명당 ${won(e)}이에요.`+(to?`\n보낼 곳: ${to}`:'')}
+  else{$('sOut').textContent='–';$('sMe').textContent='총금액과 2명 이상의 인원을 넣어 주세요'}
+  const k=$('uKind').value,m=k==='1개'?1:100,per=x=>num(x+'P')/(num(x+'Q')*num(x+'C'))*m,a=per('a'),b=per('b');
+  if(a>0&&b>0&&isFinite(a)&&isFinite(b)){const f=v=>v.toLocaleString('ko-KR',{maximumFractionDigits:1})+'원',d=Math.abs(a-b)/Math.max(a,b)*100;
+    $('uOut').textContent=Math.abs(a-b)<1e-9?'둘이 똑같아요':`${a<b?'A':'B'}가 ${d<.1?'아주 조금':d.toFixed(1).replace('.0','')+'%'} 싸요`;$('uA').textContent=`A는 ${k}당 ${f(a)}`;$('uB').textContent=`B는 ${k}당 ${f(b)}`}
+  else{$('uOut').textContent='–';$('uA').textContent='가격, 용량, 묶음 수를 모두 넣어 주세요';$('uB').textContent=''}
+  const p=num('dP'),z=i=>$(i).value.trim()===''?0:num(i),x=z('d1'),y=z('d2'),c=z('dC');
+  if(p>0&&x<=100&&y<=100&&c>=0){const r=Math.max(0,Math.round(p*(1-x/100)*(1-y/100)-c));$('dOut').textContent=won(r);$('dSave').textContent=`${won(p-r)} 아껴요. 실제 할인율 ${((p-r)/p*100).toFixed(1).replace('.0','')}%`}
+  else{$('dOut').textContent='–';$('dSave').textContent='정가와 0~100 사이의 할인율을 넣어 주세요'}
+};
+document.addEventListener('input',e=>{if(e.target.matches('[data-money]')){const s=e.target.value.replace(/\D/g,'').slice(0,12);e.target.value=s?Number(s).toLocaleString('ko-KR'):''}calc();keep()});
+calc();
+$('sCopy').onclick=async()=>{try{await navigator.clipboard.writeText(splitMsg);toast('메시지를 복사했어요')}catch{toast(splitMsg)}};
+
+// 뽑기
+const sets={'점심 메뉴':'김치찌개, 돈가스, 비빔밥, 쌀국수, 햄버거','야식':'치킨, 피자, 족발, 떡볶이, 그냥 자기','집안일':'설거지, 청소기, 빨래, 분리수거','예 / 아니오':'예, 아니오'};
+for(const k in sets)$('presets').append(el('button',{className:'sub',type:'button',textContent:k,onclick(){$('kList').value=sets[k];keep()}}));
+$('kGo').onclick=()=>{const l=$('kList').value.split(/[,\n]/).map(s=>s.trim()).filter(Boolean);if(l.length<2){$('kMsg').textContent='후보를 두 개 이상 적어 주세요';$('kOut').textContent='';return}
+  $('kMsg').textContent=`${l.length}개 중에서 ${new Date().toLocaleTimeString('ko-KR')}에 뽑았어요`;$('kOut').textContent=l[Math.floor(Math.random()*l.length)]};
+
+// 목록 (개인 저장소)
+let items=[],col=null,ready=false,mem=false;
+const status=m=>{$('status').textContent=m;$('status').hidden=!m};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const fail=()=>toast('저장하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요');
+const put=async i=>{if(mem){items=[...items.filter(x=>x.id!==i.id),i];return draw()}const{id,...d}=i;try{await col.doc(id).set(d);return true}catch{fail()}};
+const del=async i=>{if(mem){items=items.filter(x=>x.id!==i.id);draw();return true}try{await col.doc(i.id).delete();return true}catch{fail()}};
+const remove=async list=>{const r=[];for(const i of list)if(await del(i))r.push(i);if(r.length)toast(r.length>1?`${r.length}개를 지웠어요`:`${r[0].name} 지웠어요`,()=>r.forEach(put))};
+const days=s=>{const[y,m,d]=s.split('-').map(Number),n=new Date();return Math.round((Date.UTC(y,m-1,d)-Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()))/864e5)};
+const draw=()=>{
+  for(const b of document.querySelectorAll('#shopForm button,#fridgeForm button,#quick button'))b.disabled=!ready;
+  const s=items.filter(i=>i.kind==='shop').sort((a,b)=>a.done-b.done||a.at-b.at),f=items.filter(i=>i.kind==='fridge'&&/^\d{4}-\d\d-\d\d$/.test(i.date)).sort((a,b)=>a.date.localeCompare(b.date));
+  const empty=t=>el('li',{},el('span',{className:'nm',textContent:ready?t:'불러오는 중이에요'}));
+  $('shopList').replaceChildren(...s.length?s.map(i=>el('li',{},el('label',{},el('input',{type:'checkbox',checked:!!i.done,onchange(){put({...i,done:this.checked})}}),el('span',{className:i.done?'done':'',textContent:i.name})),
+    el('button',{className:'sub',textContent:'지우기',ariaLabel:i.name+' 지우기',onclick:()=>remove([i])}))):[empty('살 것을 적으면 여기에 모여요')]);
+  $('shopClear').hidden=!s.some(i=>i.done);
+  $('fridgeList').replaceChildren(...f.length?f.map(i=>{const d=days(i.date);return el('li',{},el('span',{className:'d'+(d<=2?' hot':''),textContent:d<0?`${-d}일 지남`:d===0?'오늘':`${d}일 남음`}),el('span',{className:'nm'},i.name,el('small',{textContent:i.date.replaceAll('-','. ')})),el('button',{className:'sub',textContent:'먹었어요',ariaLabel:i.name+' 먹었어요',onclick:()=>remove([i])}))}):[empty('음식을 넣으면 급한 순서로 보여 드려요')]);
+};
+const add=async(o,inp)=>{if(!ready||!o.name)return;const v=inp?.value;if(inp){inp.value='';keep()}if(await put({id:uid(),at:Date.now(),...o})===undefined&&!mem&&inp&&!inp.value)inp.value=v};
+$('shopForm').onsubmit=e=>{e.preventDefault();add({kind:'shop',name:$('shopName').value.trim(),done:false},$('shopName'))};
+$('fridgeForm').onsubmit=e=>{e.preventDefault();add({kind:'fridge',name:$('fName').value.trim(),date:$('fDate').value},$('fName'))};
+for(const q of['우유','계란','두부','휴지','생수'])$('quick').append(el('button',{className:'sub',type:'button',textContent:'+ '+q,onclick:()=>add({kind:'shop',name:q,done:false})}));
+$('shopClear').onclick=()=>remove(items.filter(i=>i.kind==='shop'&&i.done));
+draw();
+document.addEventListener('visibilitychange',()=>document.hidden||draw());
+const temp=()=>{mem=ready=true;status('지금은 목록을 저장할 수 없어요. 창을 닫으면 목록이 사라집니다. Claude에 로그인한 뒤 다시 열어 주세요.');draw()};
+(async()=>{
+  const slow=setTimeout(()=>ready||status('목록을 불러오는 데 오래 걸리고 있어요. 계산 도구는 바로 쓸 수 있어요.'),10000);
+  try{
+    const[db,user]=await Promise.all([window.claude?.use('db'),window.claude?.use('user')]);
+    const id=db&&user&&await user.id();
+    if(!id){clearTimeout(slow);return temp()}
+    col=db.collection('data/users/'+id);
+    col.onSnapshot(s=>{clearTimeout(slow);if(!ready||$('status').textContent)status('');ready=true;items=s.docs.map(d=>({...d.data(),id:d.id}));draw()},()=>{clearTimeout(slow);status('목록을 불러오지 못했어요. 페이지를 다시 열어 주세요.')});
+  }catch{clearTimeout(slow);status('목록을 불러오지 못했어요. 페이지를 다시 열어 주세요.')}
+})();
+}</script></body></html>
